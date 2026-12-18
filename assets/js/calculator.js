@@ -192,7 +192,7 @@
                     + '" value="value"' + (weightOn ? '' : ' checked') + ' data-mode="' + esc(group) + '" data-metal="' + esc(field.key) + '"> '
                     + esc(config.strings.value) + '</label></div>'
                     + '<div ' + (weightOn ? '' : 'hidden') + ' data-weight-panel="' + esc(field.key) + '">'
-                    + moneyField(config.strings.grams, metal.grams, 'data-grams="' + esc(group) + '" data-metal="' + esc(field.key) + '"')
+                    + moneyField(config.strings.grams, metal.grams, 'data-grams="' + esc(group) + '" data-metal="' + esc(field.key) + '"', false)
                     + '<label class="ape-zakat__field"><span>' + esc(config.strings.purity) + '</span><select data-purity="'
                     + esc(group) + '" data-metal="' + esc(field.key) + '">' + options + '</select></label></div>'
                     + '<div ' + (weightOn ? 'hidden' : '') + ' data-value-panel="' + esc(field.key) + '">'
@@ -222,16 +222,31 @@
             return '';
         }
 
-        function moneyField(label, value, attrs) {
-            return '<label class="ape-zakat__field"><span>' + esc(label) + '</span><input type="text" inputmode="decimal" autocomplete="off" value="'
-                + esc(value || '') + '" ' + attrs + '></label>';
+        function moneyField(label, value, attrs, showSymbol) {
+            var input = '<input type="text" inputmode="decimal" autocomplete="off" value="'
+                + esc(value || '') + '" ' + attrs + '>';
+            return '<label class="ape-zakat__field"><span>' + esc(label) + '</span>'
+                + (showSymbol === false ? input : moneyWrap(input))
+                + '</label>';
+        }
+
+        function moneyWrap(input) {
+            var symbol = config.currency && config.currency.symbol ? String(config.currency.symbol) : '';
+            if (!symbol) {
+                return input;
+            }
+            var after = config.currency.position === 'after';
+            var mark = '<span class="ape-zakat__symbol" aria-hidden="true">' + esc(symbol) + '</span>';
+            return '<span class="ape-zakat__money' + (after ? ' is-after' : '') + '">'
+                + (after ? input + mark : mark + input)
+                + '</span>';
         }
 
         function repeater(group, rows, kind) {
             var html = rows.map(function (row, index) {
                 return '<div class="ape-zakat__row-actions">'
                     + '<input type="text" placeholder="' + esc(config.strings.name) + '" data-custom-label="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.label || '') + '">'
-                    + '<input type="text" inputmode="decimal" placeholder="' + esc(config.strings.amount) + '" data-custom-amount="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.amount || '') + '">'
+                    + moneyWrap('<input type="text" inputmode="decimal" placeholder="' + esc(config.strings.amount) + '" data-custom-amount="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.amount || '') + '">')
                     + '<button type="button" class="ape-zakat__remove" data-remove-custom="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '">' + esc(config.strings.remove) + '</button></div>';
             }).join('');
             return html + '<button type="button" class="ape-zakat__add" data-add-custom="' + esc(group) + '" data-kind="' + kind + '">' + esc(config.strings.add) + '</button>';

@@ -228,10 +228,11 @@ class Settings
 
         if (!is_array($saved) || $saved === []) {
             $defaults['general'] = array_merge($defaults['general'], self::currencySeed());
-            return $defaults;
+
+            return self::withDonationCurrency($defaults);
         }
 
-        return self::merge($defaults, $saved);
+        return self::withDonationCurrency(self::merge($defaults, $saved));
     }
 
     /**
@@ -243,39 +244,145 @@ class Settings
     }
 
     /**
-     * @return array<string, string>
+     * Live currency from Ape Donate general settings.
+     *
+     * @return array{currency: string, currency_symbol: string, currency_position: string, currency_name: string}|null
      */
-    public static function currencySeed(): array
+    public static function donationCurrency(): ?array
     {
-        $general = get_option('ape_donate_settings_general', []);
-        if (!is_array($general)) {
-            $general = [];
+        $general = get_option('ape_donate_settings_general', null);
+        if (!is_array($general) || !array_key_exists('currency', $general)) {
+            return null;
         }
 
-        $code = strtoupper(sanitize_text_field((string) ($general['currency'] ?? 'GBP')));
+        $code = strtoupper(sanitize_text_field((string) $general['currency']));
         if (!preg_match('/^[A-Z]{3}$/', $code)) {
             $code = 'GBP';
         }
 
-        $position = (isset($general['currency_position']) && $general['currency_position'] === 'After') ? 'after' : 'before';
-        $symbol = $code === 'GBP' ? '£' : '';
+        $position = isset($general['currency_position']) && strcasecmp((string) $general['currency_position'], 'After') === 0
+            ? 'after'
+            : 'before';
 
-        if (class_exists(\ApeDonate\Helpers\Currency::class)) {
-            $resolved = \ApeDonate\Helpers\Currency::getCurrencySymbol($code);
-            if (is_string($resolved) && $resolved !== '') {
-                $symbol = $resolved;
-            }
-        }
-
-        if ($symbol === '') {
-            $symbol = $code;
-        }
+        $symbol = self::symbolForCode($code);
+        $choices = self::currencyChoices();
+        $name = $choices[$code] ?? $code;
 
         return [
             'currency' => $code,
             'currency_symbol' => $symbol,
             'currency_position' => $position,
+            'currency_name' => $name,
         ];
+    }
+
+    /**
+     * Currency names keyed by code, matching the Ape Donate list.
+     *
+     * @return array<string, string>
+     */
+    public static function currencyChoices(): array
+    {
+        if (class_exists(\ApeDonate\Helpers\Currency::class)) {
+            $all = \ApeDonate\Helpers\Currency::getAll();
+            if (is_array($all)) {
+                $choices = [];
+                foreach ($all as $code => $name) {
+                    $code = strtoupper((string) $code);
+                    if (preg_match('/^[A-Z]{3}$/', $code) && is_string($name) && $name !== '') {
+                        $choices[$code] = $name;
+                    }
+                }
+                if ($choices !== []) {
+                    return $choices;
+                }
+            }
+        }
+
+        return [
+            'GBP' => 'British Pound',
+            'USD' => 'United States Dollar',
+            'EUR' => 'Euro',
+        ];
+    }
+
+    public static function symbolForCode(string $code): string
+    {
+        $code = strtoupper($code);
+        $symbol = $code === 'GBP' ? '£' : '';
+        if (class_exists(\ApeDonate\Helpers\Currency::class)) {
+            $resolved = \ApeDonate\Helpers\Currency::symbolFor($code);
+            if (is_string($resolved) && $resolved !== '') {
+                $symbol = $resolved;
+            }
+        }
+
+        return $symbol !== '' ? $symbol : $code;
+    }
+
+    public static function saveDonationCurrency(string $code, ?string $position = null): void
+    {
+        $general = get_option('ape_donate_settings_general', null);
+        if (!is_array($general)) {
+            return;
+        }
+
+        $changed = false;
+        if (($general['currency'] ?? '') !== $code) {
+            $general['currency'] = $code;
+            $changed = true;
+        }
+
+        if ($position === 'before' || $position === 'after') {
+            $stored = $position === 'after' ? 'After' : 'Before';
+            if (($general['currency_position'] ?? '') !== $stored) {
+                $general['currency_position'] = $stored;
+                $changed = true;
+            }
+        }
+
+        if ($changed) {
+            update_option('ape_donate_settings_general', $general);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function currencySeed(): array
+    {
+        $live = self::donationCurrency();
+        if ($live === null) {
+            return [
+                'currency' => 'GBP',
+                'currency_symbol' => '£',
+                'currency_position' => 'before',
+            ];
+        }
+
+        return [
+            'currency' => $live['currency'],
+            'currency_symbol' => $live['currency_symbol'],
+            'currency_position' => $live['currency_position'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    private static function withDonationCurrency(array $settings): array
+    {
+        $live = self::donationCurrency();
+        if ($live === null || !isset($settings['general']) || !is_array($settings['general'])) {
+            return $settings;
+        }
+
+        $settings['general']['currency'] = $live['currency'];
+        $settings['general']['currency_symbol'] = $live['currency_symbol'];
+        $settings['general']['currency_position'] = $live['currency_position'];
+
+        return $settings;
     }
 
     /**

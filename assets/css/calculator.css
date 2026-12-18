@@ -98,9 +98,31 @@
     margin: 0 0 16px;
 }
 
-.ape-zakat__field span,
+.ape-zakat__money {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ape-zakat__money input[type="text"] {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+}
+
+.ape-zakat__symbol {
+    flex: 0 0 auto;
+    font-weight: 700;
+    color: var(--apezk-heading, #16324F);
+}
+
+.ape-zakat__row-actions .ape-zakat__money {
+    flex: 1;
+}
+
+.ape-zakat__field > span:first-child,
 .ape-zakat__metal legend,
-.ape-zakat__row span {
+.ape-zakat__row > label > span:first-child {
     display: block;
     margin-bottom: 6px;
     font-weight: 600;

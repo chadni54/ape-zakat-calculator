@@ -103,13 +103,26 @@ class SettingsSanitizer
         }
 
         $position = ($input['currency_position'] ?? '') === 'after' ? 'after' : 'before';
+        $symbol = self::text($input['currency_symbol'] ?? '', (string) $existing['currency_symbol'], 8);
+
+        $live = Settings::donationCurrency();
+        if ($live !== null) {
+            $choices = Settings::currencyChoices();
+            if (!isset($choices[$currency])) {
+                $currency = $live['currency'];
+            }
+            Settings::saveDonationCurrency($currency, $position);
+            $symbol = Settings::symbolForCode($currency);
+        } elseif (isset(Settings::currencyChoices()[$currency])) {
+            $symbol = Settings::symbolForCode($currency);
+        }
 
         return [
             'enabled' => self::bool($input['enabled'] ?? false),
             'title' => self::text($input['title'] ?? '', (string) $existing['title'], 120),
             'description' => self::textarea($input['description'] ?? '', 500),
             'currency' => $currency,
-            'currency_symbol' => self::text($input['currency_symbol'] ?? '', (string) $existing['currency_symbol'], 8),
+            'currency_symbol' => $symbol,
             'currency_position' => $position,
             'decimal_separator' => $decimal,
             'thousand_separator' => $thousand,

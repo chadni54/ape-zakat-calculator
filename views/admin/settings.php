@@ -10,6 +10,8 @@ if (!defined('ABSPATH')) {
  * @var string $tab
  * @var array<string, mixed> $notice
  * @var string $nisabLabel
+ * @var array{currency: string, currency_symbol: string, currency_position: string, currency_name: string}|null $donationCurrency
+ * @var array<string, string> $currencies
  */
 
 if (!function_exists('apezk_check')) {
@@ -18,9 +20,14 @@ if (!function_exists('apezk_check')) {
      */
     function apezk_check(string $name, $on, string $label): void
     {
-        echo '<label class="apezk-check"><input type="hidden" name="' . esc_attr($name) . '" value="0">';
-        echo '<input type="checkbox" name="' . esc_attr($name) . '" value="1" ' . checked(!empty($on), true, false) . '> ';
-        echo esc_html($label) . '</label>';
+        echo '<label class="apezk-switch-line">';
+        echo '<input type="hidden" name="' . esc_attr($name) . '" value="0">';
+        echo '<input type="checkbox" name="' . esc_attr($name) . '" value="1" ' . checked(!empty($on), true, false) . '>';
+        echo '<span class="apezk-switch-ui" aria-hidden="true"></span>';
+        if ($label !== '') {
+            echo '<span class="apezk-switch-text">' . esc_html($label) . '</span>';
+        }
+        echo '</label>';
     }
 }
 
@@ -67,133 +74,258 @@ $percentFields = [
 ];
 ?>
 <div class="wrap apezk-admin">
-    <h1><?php echo esc_html__('Zakat Calculator', 'ape-zakat-calculator'); ?></h1>
-    <?php if (!empty($notice['errors']) && is_array($notice['errors'])) : ?>
-        <div class="notice notice-error"><p><?php echo esc_html(implode(' ', $notice['errors'])); ?></p></div>
-    <?php elseif (!empty($notice['updated'])) : ?>
-        <div class="notice notice-success"><p><?php echo esc_html__('Settings saved.', 'ape-zakat-calculator'); ?></p></div>
-    <?php endif; ?>
+    <div class="apezk-page">
+        <header class="apezk-header">
+            <h1><?php echo esc_html__('Zakat Calculator', 'ape-zakat-calculator'); ?></h1>
+            <button type="submit" class="apezk-btn apezk-btn-primary" form="apezk-settings-form"><?php echo esc_html__('Save Change', 'ape-zakat-calculator'); ?></button>
+        </header>
 
-    <nav class="nav-tab-wrapper">
-        <?php foreach ($tabs as $key => $label) : ?>
-            <a class="nav-tab <?php echo $key === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $key], admin_url('admin.php'))); ?>"><?php echo esc_html($label); ?></a>
-        <?php endforeach; ?>
-    </nav>
+        <?php if (!empty($notice['errors']) && is_array($notice['errors'])) : ?>
+            <div class="apezk-notice is-error" role="alert"><p><?php echo esc_html(implode(' ', $notice['errors'])); ?></p></div>
+        <?php elseif (!empty($notice['updated'])) : ?>
+            <div class="apezk-notice is-success" role="status"><p><?php echo esc_html__('Settings saved.', 'ape-zakat-calculator'); ?></p></div>
+        <?php endif; ?>
 
-    <form method="post" action="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $tab], admin_url('admin.php'))); ?>">
+        <div class="apezk-panel">
+            <aside class="apezk-sidebar">
+                <nav class="apezk-nav" aria-label="<?php echo esc_attr__('Zakat Calculator settings', 'ape-zakat-calculator'); ?>">
+                    <?php foreach ($tabs as $key => $label) : ?>
+                        <a class="<?php echo $key === $tab ? 'apezk-nav-current' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $key], admin_url('admin.php'))); ?>"><?php echo esc_html($label); ?></a>
+                    <?php endforeach; ?>
+                </nav>
+            </aside>
+            <div class="apezk-detail">
+    <form id="apezk-settings-form" method="post" action="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $tab], admin_url('admin.php'))); ?>">
         <?php wp_nonce_field('apezk_settings', 'apezk_nonce'); ?>
         <input type="hidden" name="apezk_tab" value="<?php echo esc_attr($tab); ?>">
         <input type="hidden" name="apezk_action" value="save">
 
         <?php if ($tab === 'general') : ?>
-            <table class="form-table" role="presentation">
-                <tr><th scope="row"><?php echo esc_html__('Calculator', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('general[enabled]', $settings['general']['enabled'], __('Enable the calculator', 'ape-zakat-calculator')); ?></td></tr>
-                <tr><th scope="row"><label for="apezk-title"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-title" name="general[title]" value="<?php echo esc_attr($settings['general']['title']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-description"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label></th><td><textarea class="large-text" rows="3" id="apezk-description" name="general[description]"><?php echo esc_textarea($settings['general']['description']); ?></textarea></td></tr>
-                <tr><th scope="row"><label for="apezk-currency"><?php echo esc_html__('Currency code', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-currency" name="general[currency]" value="<?php echo esc_attr($settings['general']['currency']); ?>" maxlength="3"></td></tr>
-                <tr><th scope="row"><label for="apezk-symbol"><?php echo esc_html__('Currency symbol', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-symbol" name="general[currency_symbol]" value="<?php echo esc_attr($settings['general']['currency_symbol']); ?>"></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Symbol position', 'ape-zakat-calculator'); ?></th><td>
-                    <select name="general[currency_position]">
-                        <option value="before" <?php selected($settings['general']['currency_position'], 'before'); ?>><?php echo esc_html__('Before the amount', 'ape-zakat-calculator'); ?></option>
-                        <option value="after" <?php selected($settings['general']['currency_position'], 'after'); ?>><?php echo esc_html__('After the amount', 'ape-zakat-calculator'); ?></option>
-                    </select>
-                </td></tr>
-                <tr><th scope="row"><label for="apezk-decimal"><?php echo esc_html__('Decimal separator', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-decimal" name="general[decimal_separator]" value="<?php echo esc_attr($settings['general']['decimal_separator']); ?>" maxlength="1"></td></tr>
-                <tr><th scope="row"><label for="apezk-thousand"><?php echo esc_html__('Thousand separator', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-thousand" name="general[thousand_separator]" value="<?php echo esc_attr($settings['general']['thousand_separator']); ?>" maxlength="1"></td></tr>
-                <tr><th scope="row"><label for="apezk-places"><?php echo esc_html__('Decimal places', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="0" max="4" id="apezk-places" name="general[decimal_places]" value="<?php echo esc_attr((string) $settings['general']['decimal_places']); ?>"></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Behaviour', 'ape-zakat-calculator'); ?></th><td>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('General', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('Calculator', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('general[enabled]', $settings['general']['enabled'], __('Enable the calculator', 'ape-zakat-calculator')); ?></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-title"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-title" name="general[title]" value="<?php echo esc_attr($settings['general']['title']); ?>"></div>
+                </div>
+                <div class="apezk-row is-top">
+                    <label class="apezk-label" for="apezk-description"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><textarea rows="3" id="apezk-description" name="general[description]"><?php echo esc_textarea($settings['general']['description']); ?></textarea></div>
+                </div>
+                <?php if (is_array($donationCurrency ?? null)) : ?>
+                    <div class="apezk-row">
+                        <label class="apezk-label" for="apezk-currency"><?php echo esc_html__('Currency', 'ape-zakat-calculator'); ?></label>
+                        <div class="apezk-control">
+                            <select id="apezk-currency" name="general[currency]">
+                                <?php foreach ($currencies as $code => $label) : ?>
+                                    <option value="<?php echo esc_attr($code); ?>" <?php selected($donationCurrency['currency'], $code); ?>><?php echo esc_html($label); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="apezk-hint"><?php echo esc_html__('Same currency list as Ape Donate. Saving updates that currency, and the shortcode shows its symbol.', 'ape-zakat-calculator'); ?></p>
+                        </div>
+                    </div>
+                    <div class="apezk-row">
+                        <label class="apezk-label" for="apezk-position"><?php echo esc_html__('Symbol position', 'ape-zakat-calculator'); ?></label>
+                        <div class="apezk-control">
+                            <select id="apezk-position" name="general[currency_position]">
+                                <option value="before" <?php selected($donationCurrency['currency_position'], 'before'); ?>><?php echo esc_html__('Before', 'ape-zakat-calculator'); ?></option>
+                                <option value="after" <?php selected($donationCurrency['currency_position'], 'after'); ?>><?php echo esc_html__('After', 'ape-zakat-calculator'); ?></option>
+                            </select>
+                        </div>
+                    </div>
+                <?php else : ?>
+                    <div class="apezk-row">
+                        <label class="apezk-label" for="apezk-currency"><?php echo esc_html__('Currency code', 'ape-zakat-calculator'); ?></label>
+                        <div class="apezk-control"><input id="apezk-currency" name="general[currency]" value="<?php echo esc_attr($settings['general']['currency']); ?>" maxlength="3"></div>
+                    </div>
+                    <div class="apezk-row">
+                        <label class="apezk-label" for="apezk-position"><?php echo esc_html__('Symbol position', 'ape-zakat-calculator'); ?></label>
+                        <div class="apezk-control">
+                            <select id="apezk-position" name="general[currency_position]">
+                                <option value="before" <?php selected($settings['general']['currency_position'], 'before'); ?>><?php echo esc_html__('Before', 'ape-zakat-calculator'); ?></option>
+                                <option value="after" <?php selected($settings['general']['currency_position'], 'after'); ?>><?php echo esc_html__('After', 'ape-zakat-calculator'); ?></option>
+                            </select>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-decimal"><?php echo esc_html__('Decimal separator', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-decimal" name="general[decimal_separator]" value="<?php echo esc_attr($settings['general']['decimal_separator']); ?>" maxlength="1"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-thousand"><?php echo esc_html__('Thousand separator', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-thousand" name="general[thousand_separator]" value="<?php echo esc_attr($settings['general']['thousand_separator']); ?>" maxlength="1"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-places"><?php echo esc_html__('Decimal places', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input type="number" min="0" max="4" id="apezk-places" name="general[decimal_places]" value="<?php echo esc_attr((string) $settings['general']['decimal_places']); ?>"></div>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Behaviour', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-switch-grid">
                     <?php apezk_check('general[show_progress]', $settings['general']['show_progress'], __('Show the progress bar', 'ape-zakat-calculator')); ?>
                     <?php apezk_check('general[show_back]', $settings['general']['show_back'], __('Show the Back button', 'ape-zakat-calculator')); ?>
                     <?php apezk_check('general[enable_save]', $settings['general']['enable_save'], __('Allow visitors to save a calculation', 'ape-zakat-calculator')); ?>
                     <?php apezk_check('general[enable_email]', $settings['general']['enable_email'], __('Email the saved calculation', 'ape-zakat-calculator')); ?>
-                </td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Asset categories', 'ape-zakat-calculator'); ?></th><td>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Asset categories', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-switch-grid">
                     <?php foreach ($settings['assets'] as $key => $asset) : ?>
                         <?php apezk_check('asset_enabled[' . $key . ']', !empty($asset['enabled']), (string) $asset['title']); ?>
                     <?php endforeach; ?>
-                </td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Debt categories', 'ape-zakat-calculator'); ?></th><td>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Debt categories', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-switch-grid">
                     <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
                         <?php apezk_check('debt_enabled[' . $key . ']', !empty($debt['enabled']), (string) $debt['title']); ?>
                     <?php endforeach; ?>
-                </td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Shortcode', 'ape-zakat-calculator'); ?></th><td><input class="regular-text" readonly value="[ape_zakat_calculator]"></td></tr>
-            </table>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Shortcode', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('Place on a page', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><input readonly value="[ape_zakat_calculator]"></div>
+                </div>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'calculation') : ?>
-            <p><?php echo esc_html__('These percentages decide how much of each entered amount is zakatable. 100 means the full amount. 25 means a quarter. The zakat rate is applied once to net wealth, after nisab and the lunar year.', 'ape-zakat-calculator'); ?></p>
-            <p><strong><?php echo esc_html__('Computed nisab:', 'ape-zakat-calculator'); ?></strong> <?php echo esc_html($nisabLabel); ?>
-                <?php if (!empty($settings['calculation']['prices_updated_at'])) : ?>
-                    <span class="description"><?php echo esc_html(sprintf(__('Prices last saved %s.', 'ape-zakat-calculator'), $settings['calculation']['prices_updated_at'])); ?></span>
-                <?php endif; ?>
-            </p>
-            <table class="form-table" role="presentation">
-                <tr><th scope="row"><label for="apezk-rate"><?php echo esc_html__('Zakat percentage', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-rate" name="calculation[rate_percent]" value="<?php echo esc_attr($settings['calculation']['rate_percent']); ?>"> <span class="description"><?php echo esc_html__('Use a dot, for example 2.5. Allowed range 0.1 to 10.', 'ape-zakat-calculator'); ?></span></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Nisab method', 'ape-zakat-calculator'); ?></th><td>
-                    <select name="calculation[nisab_method]">
-                        <option value="silver" <?php selected($settings['calculation']['nisab_method'], 'silver'); ?>><?php echo esc_html__('Silver weight × price', 'ape-zakat-calculator'); ?></option>
-                        <option value="gold" <?php selected($settings['calculation']['nisab_method'], 'gold'); ?>><?php echo esc_html__('Gold weight × price', 'ape-zakat-calculator'); ?></option>
-                        <option value="manual" <?php selected($settings['calculation']['nisab_method'], 'manual'); ?>><?php echo esc_html__('Manual amount', 'ape-zakat-calculator'); ?></option>
-                    </select>
-                </td></tr>
-                <tr><th scope="row"><label for="apezk-silver-g"><?php echo esc_html__('Silver grams', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-silver-g" name="calculation[silver_grams]" value="<?php echo esc_attr($settings['calculation']['silver_grams']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-silver-p"><?php echo esc_html__('Silver price per gram', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-silver-p" name="calculation[silver_price_per_gram]" value="<?php echo esc_attr($settings['calculation']['silver_price_per_gram']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-gold-g"><?php echo esc_html__('Gold grams', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" id="apezk-gold-g" name="calculation[gold_grams]" value="<?php echo esc_attr($settings['calculation']['gold_grams']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-gold-p"><?php echo esc_html__('Gold price per gram', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-gold-p" name="calculation[gold_price_per_gram]" value="<?php echo esc_attr($settings['calculation']['gold_price_per_gram']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-manual"><?php echo esc_html__('Manual nisab', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-manual" name="calculation[manual_nisab]" value="<?php echo esc_attr($settings['calculation']['manual_nisab']); ?>"></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Lunar year', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('calculation[hawl_enabled]', $settings['calculation']['hawl_enabled'], __('Ask whether the wealth has been held for one lunar year. If the visitor answers no, zakat payable is zero.', 'ape-zakat-calculator')); ?></td></tr>
-            </table>
-            <h2><?php echo esc_html__('Eligibility percentages', 'ape-zakat-calculator'); ?></h2>
-            <table class="form-table" role="presentation">
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Zakat calculation', 'ape-zakat-calculator'); ?></h2>
+                <p class="apezk-help"><?php echo esc_html__('These percentages decide how much of each entered amount is zakatable. 100 means the full amount. 25 means a quarter. The zakat rate is applied once to net wealth, after nisab and the lunar year.', 'ape-zakat-calculator'); ?></p>
+                <div class="apezk-callout">
+                    <strong><?php echo esc_html__('Computed nisab:', 'ape-zakat-calculator'); ?></strong> <?php echo esc_html($nisabLabel); ?>
+                    <?php if (!empty($settings['calculation']['prices_updated_at'])) : ?>
+                        <?php echo esc_html(sprintf(__('Prices last saved %s.', 'ape-zakat-calculator'), $settings['calculation']['prices_updated_at'])); ?>
+                    <?php endif; ?>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-rate"><?php echo esc_html__('Zakat percentage', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control">
+                        <div class="apezk-suffix"><input id="apezk-rate" name="calculation[rate_percent]" value="<?php echo esc_attr($settings['calculation']['rate_percent']); ?>"><span>%</span></div>
+                        <p class="apezk-hint"><?php echo esc_html__('Use a dot, for example 2.5. Allowed range 0.1 to 10.', 'ape-zakat-calculator'); ?></p>
+                    </div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-nisab"><?php echo esc_html__('Nisab method', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control">
+                        <select id="apezk-nisab" name="calculation[nisab_method]">
+                            <option value="silver" <?php selected($settings['calculation']['nisab_method'], 'silver'); ?>><?php echo esc_html__('Silver weight × price', 'ape-zakat-calculator'); ?></option>
+                            <option value="gold" <?php selected($settings['calculation']['nisab_method'], 'gold'); ?>><?php echo esc_html__('Gold weight × price', 'ape-zakat-calculator'); ?></option>
+                            <option value="manual" <?php selected($settings['calculation']['nisab_method'], 'manual'); ?>><?php echo esc_html__('Manual amount', 'ape-zakat-calculator'); ?></option>
+                        </select>
+                    </div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-silver-g"><?php echo esc_html__('Silver grams', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-silver-g" name="calculation[silver_grams]" value="<?php echo esc_attr($settings['calculation']['silver_grams']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-silver-p"><?php echo esc_html__('Silver price per gram', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-silver-p" name="calculation[silver_price_per_gram]" value="<?php echo esc_attr($settings['calculation']['silver_price_per_gram']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-gold-g"><?php echo esc_html__('Gold grams', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-gold-g" name="calculation[gold_grams]" value="<?php echo esc_attr($settings['calculation']['gold_grams']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-gold-p"><?php echo esc_html__('Gold price per gram', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-gold-p" name="calculation[gold_price_per_gram]" value="<?php echo esc_attr($settings['calculation']['gold_price_per_gram']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-manual"><?php echo esc_html__('Manual nisab', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-manual" name="calculation[manual_nisab]" value="<?php echo esc_attr($settings['calculation']['manual_nisab']); ?>"></div>
+                </div>
+                <div class="apezk-row is-top">
+                    <span class="apezk-label"><?php echo esc_html__('Lunar year', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('calculation[hawl_enabled]', $settings['calculation']['hawl_enabled'], __('Ask whether the wealth has been held for one lunar year. If the visitor answers no, zakat payable is zero.', 'ape-zakat-calculator')); ?></div>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Eligibility percentages', 'ape-zakat-calculator'); ?></h2>
                 <?php foreach ($percentFields as $key => $label) : ?>
-                    <tr>
-                        <th scope="row"><label for="apezk-p-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label></th>
-                        <td><input class="small-text" id="apezk-p-<?php echo esc_attr($key); ?>" name="calculation[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['calculation'][$key]); ?>"> %</td>
-                    </tr>
+                    <div class="apezk-row">
+                        <label class="apezk-label" for="apezk-p-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label>
+                        <div class="apezk-control">
+                            <div class="apezk-suffix"><input id="apezk-p-<?php echo esc_attr($key); ?>" name="calculation[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['calculation'][$key]); ?>"><span>%</span></div>
+                        </div>
+                    </div>
                 <?php endforeach; ?>
-            </table>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'assets') : ?>
-            <?php foreach ($settings['assets'] as $key => $asset) : ?>
-                <fieldset class="apezk-card">
-                    <legend><?php echo esc_html((string) $asset['title']); ?></legend>
-                    <?php apezk_check('assets[' . $key . '][enabled]', !empty($asset['enabled']), __('Enabled', 'ape-zakat-calculator')); ?>
-                    <p><label><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?><br><input class="regular-text" name="assets[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $asset['title']); ?>"></label></p>
-                    <p><label><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?><br><textarea class="large-text" rows="3" name="assets[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $asset['description']); ?></textarea></label></p>
-                    <?php apezk_check('assets[' . $key . '][allow_custom]', !empty($asset['allow_custom']), __('Visitors can add their own rows. Those rows are counted in full.', 'ape-zakat-calculator')); ?>
-                    <?php if ($key === 'business') : ?>
-                        <p><label><?php echo esc_html__('Stock label', 'ape-zakat-calculator'); ?>
-                            <select name="assets[business][stock_basis]">
-                                <option value="retail" <?php selected($asset['stock_basis'] ?? '', 'retail'); ?>><?php echo esc_html__('Retail value', 'ape-zakat-calculator'); ?></option>
-                                <option value="cost" <?php selected($asset['stock_basis'] ?? '', 'cost'); ?>><?php echo esc_html__('Cost', 'ape-zakat-calculator'); ?></option>
-                            </select>
-                        </label></p>
-                    <?php endif; ?>
-                    <p><?php echo esc_html__('Extra fields. Leave a label blank to ignore it. Untick zakatable to record the amount without including it.', 'ape-zakat-calculator'); ?></p>
-                    <?php apezk_extras('assets[' . $key . '][extra]', $asset['extra'] ?? []); ?>
-                </fieldset>
-            <?php endforeach; ?>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Assets', 'ape-zakat-calculator'); ?></h2>
+                <?php foreach ($settings['assets'] as $key => $asset) : ?>
+                    <div class="apezk-category">
+                        <h3><?php echo esc_html((string) $asset['title']); ?></h3>
+                        <div class="apezk-row"><?php apezk_check('assets[' . $key . '][enabled]', !empty($asset['enabled']), __('Enabled', 'ape-zakat-calculator')); ?></div>
+                        <div class="apezk-row">
+                            <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
+                            <div class="apezk-control"><input name="assets[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $asset['title']); ?>"></div>
+                        </div>
+                        <div class="apezk-row is-top">
+                            <label class="apezk-label"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
+                            <div class="apezk-control"><textarea rows="3" name="assets[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $asset['description']); ?></textarea></div>
+                        </div>
+                        <div class="apezk-row"><?php apezk_check('assets[' . $key . '][allow_custom]', !empty($asset['allow_custom']), __('Visitors can add their own rows. Those rows are counted in full.', 'ape-zakat-calculator')); ?></div>
+                        <?php if ($key === 'business') : ?>
+                            <div class="apezk-row">
+                                <label class="apezk-label" for="apezk-stock-basis"><?php echo esc_html__('Stock label', 'ape-zakat-calculator'); ?></label>
+                                <div class="apezk-control">
+                                    <select id="apezk-stock-basis" name="assets[business][stock_basis]">
+                                        <option value="retail" <?php selected($asset['stock_basis'] ?? '', 'retail'); ?>><?php echo esc_html__('Retail value', 'ape-zakat-calculator'); ?></option>
+                                        <option value="cost" <?php selected($asset['stock_basis'] ?? '', 'cost'); ?>><?php echo esc_html__('Cost', 'ape-zakat-calculator'); ?></option>
+                                    </select>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+                        <p class="apezk-help"><?php echo esc_html__('Extra fields. Leave a label blank to ignore it. Turn zakatable off to record the amount without including it.', 'ape-zakat-calculator'); ?></p>
+                        <?php apezk_extras('assets[' . $key . '][extra]', $asset['extra'] ?? []); ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'liabilities') : ?>
-            <p><?php echo esc_html__('Mortgage and personal-loan descriptions should tell visitors to enter only the next 12 lunar months, not the full balance. The calculator deducts the amount they enter when the category is deductible. It does not split a balance itself.', 'ape-zakat-calculator'); ?></p>
-            <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
-                <fieldset class="apezk-card">
-                    <legend><?php echo esc_html((string) $debt['title']); ?></legend>
-                    <?php apezk_check('liabilities[' . $key . '][enabled]', !empty($debt['enabled']), __('Enabled', 'ape-zakat-calculator')); ?>
-                    <?php apezk_check('liabilities[' . $key . '][deductible]', !empty($debt['deductible']), __('Deduct the amount entered', 'ape-zakat-calculator')); ?>
-                    <?php apezk_check('liabilities[' . $key . '][allow_custom]', !empty($debt['allow_custom']), __('Visitors can add extra debt rows', 'ape-zakat-calculator')); ?>
-                    <p><label><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?><br><input class="regular-text" name="liabilities[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $debt['title']); ?>"></label></p>
-                    <p><label><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?><br><textarea class="large-text" rows="3" name="liabilities[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $debt['description']); ?></textarea></label></p>
-                    <?php apezk_extras('liabilities[' . $key . '][extra]', $debt['extra'] ?? [], __('Deductible', 'ape-zakat-calculator')); ?>
-                </fieldset>
-            <?php endforeach; ?>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Liabilities', 'ape-zakat-calculator'); ?></h2>
+                <p class="apezk-help"><?php echo esc_html__('Mortgage and personal-loan descriptions should tell visitors to enter only the next 12 lunar months, not the full balance. The calculator deducts the amount they enter when the category is deductible. It does not split a balance itself.', 'ape-zakat-calculator'); ?></p>
+                <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
+                    <div class="apezk-category">
+                        <h3><?php echo esc_html((string) $debt['title']); ?></h3>
+                        <div class="apezk-switch-grid">
+                            <?php apezk_check('liabilities[' . $key . '][enabled]', !empty($debt['enabled']), __('Enabled', 'ape-zakat-calculator')); ?>
+                            <?php apezk_check('liabilities[' . $key . '][deductible]', !empty($debt['deductible']), __('Deduct the amount entered', 'ape-zakat-calculator')); ?>
+                            <?php apezk_check('liabilities[' . $key . '][allow_custom]', !empty($debt['allow_custom']), __('Visitors can add extra debt rows', 'ape-zakat-calculator')); ?>
+                        </div>
+                        <div class="apezk-row" style="margin-top: 24px;">
+                            <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
+                            <div class="apezk-control"><input name="liabilities[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $debt['title']); ?>"></div>
+                        </div>
+                        <div class="apezk-row is-top">
+                            <label class="apezk-label"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
+                            <div class="apezk-control"><textarea rows="3" name="liabilities[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $debt['description']); ?></textarea></div>
+                        </div>
+                        <?php apezk_extras('liabilities[' . $key . '][extra]', $debt['extra'] ?? [], __('Deductible', 'ape-zakat-calculator')); ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'design') : ?>
-            <table class="form-table" role="presentation">
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Design', 'ape-zakat-calculator'); ?></h2>
                 <?php
                 $colors = [
                     'primary' => __('Primary colour', 'ape-zakat-calculator'),
@@ -209,46 +341,114 @@ $percentFields = [
                 ];
                 foreach ($colors as $key => $label) :
                     ?>
-                    <tr>
-                        <th scope="row"><label for="apezk-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label></th>
-                        <td><input class="apezk-color" id="apezk-<?php echo esc_attr($key); ?>" name="design[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['design'][$key]); ?>"></td>
-                    </tr>
+                    <div class="apezk-row apezk-color-field">
+                        <label class="apezk-label" for="apezk-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label>
+                        <div class="apezk-control"><input class="apezk-color" id="apezk-<?php echo esc_attr($key); ?>" name="design[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['design'][$key]); ?>"></div>
+                    </div>
                 <?php endforeach; ?>
-                <tr><th scope="row"><label for="apezk-radius"><?php echo esc_html__('Border radius', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="0" max="32" id="apezk-radius" name="design[radius]" value="<?php echo esc_attr((string) $settings['design']['radius']); ?>"> px</td></tr>
-                <tr><th scope="row"><label for="apezk-input-h"><?php echo esc_html__('Input height', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="36" max="64" id="apezk-input-h" name="design[input_height]" value="<?php echo esc_attr((string) $settings['design']['input_height']); ?>"> px</td></tr>
-                <tr><th scope="row"><label for="apezk-button-h"><?php echo esc_html__('Button height', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="36" max="64" id="apezk-button-h" name="design[button_height]" value="<?php echo esc_attr((string) $settings['design']['button_height']); ?>"> px</td></tr>
-                <tr><th scope="row"><label for="apezk-width"><?php echo esc_html__('Container width', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="320" max="1200" id="apezk-width" name="design[container_width]" value="<?php echo esc_attr((string) $settings['design']['container_width']); ?>"> px</td></tr>
-                <tr><th scope="row"><label for="apezk-font"><?php echo esc_html__('Font size', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="14" max="22" id="apezk-font" name="design[font_size]" value="<?php echo esc_attr((string) $settings['design']['font_size']); ?>"> px</td></tr>
-            </table>
-            <p><button type="submit" class="button" name="apezk_action" value="reset_design"><?php echo esc_html__('Reset appearance', 'ape-zakat-calculator'); ?></button></p>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-radius"><?php echo esc_html__('Border radius', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="0" max="32" id="apezk-radius" name="design[radius]" value="<?php echo esc_attr((string) $settings['design']['radius']); ?>"><span>px</span></div></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-input-h"><?php echo esc_html__('Input height', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="36" max="64" id="apezk-input-h" name="design[input_height]" value="<?php echo esc_attr((string) $settings['design']['input_height']); ?>"><span>px</span></div></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-button-h"><?php echo esc_html__('Button height', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="36" max="64" id="apezk-button-h" name="design[button_height]" value="<?php echo esc_attr((string) $settings['design']['button_height']); ?>"><span>px</span></div></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-width"><?php echo esc_html__('Container width', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="320" max="1200" id="apezk-width" name="design[container_width]" value="<?php echo esc_attr((string) $settings['design']['container_width']); ?>"><span>px</span></div></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-font"><?php echo esc_html__('Font size', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="14" max="22" id="apezk-font" name="design[font_size]" value="<?php echo esc_attr((string) $settings['design']['font_size']); ?>"><span>px</span></div></div>
+                </div>
+                <div class="apezk-actions">
+                    <button type="submit" class="apezk-btn apezk-btn-ghost" name="apezk_action" value="reset_design"><?php echo esc_html__('Reset appearance', 'ape-zakat-calculator'); ?></button>
+                </div>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'email') : ?>
-            <table class="form-table" role="presentation">
-                <tr><th scope="row"><?php echo esc_html__('Email', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('email[enabled]', $settings['email']['enabled'], __('Send the calculation email', 'ape-zakat-calculator')); ?></td></tr>
-                <tr><th scope="row"><label for="apezk-subject"><?php echo esc_html__('Subject', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-subject" name="email[subject]" value="<?php echo esc_attr($settings['email']['subject']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-from-name"><?php echo esc_html__('Sender name', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-from-name" name="email[from_name]" value="<?php echo esc_attr($settings['email']['from_name']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-from"><?php echo esc_html__('Sender address', 'ape-zakat-calculator'); ?></label></th><td><input class="regular-text" id="apezk-from" type="email" name="email[from_address]" value="<?php echo esc_attr($settings['email']['from_address']); ?>"></td></tr>
-                <tr><th scope="row"><label for="apezk-body"><?php echo esc_html__('Message', 'ape-zakat-calculator'); ?></label></th><td><textarea class="large-text" rows="10" id="apezk-body" name="email[body]"><?php echo esc_textarea($settings['email']['body']); ?></textarea>
-                    <p class="description">{nisab} {total_assets} {liabilities} {net} {rate} {zakat} {currency} {link}</p></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('Admin', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('email[notify_admin]', $settings['email']['notify_admin'], __('Email the site admin when a calculation is saved. The figures are not included.', 'ape-zakat-calculator')); ?></td></tr>
-            </table>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Email', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('Email', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('email[enabled]', $settings['email']['enabled'], __('Send the calculation email', 'ape-zakat-calculator')); ?></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-subject"><?php echo esc_html__('Subject', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-subject" name="email[subject]" value="<?php echo esc_attr($settings['email']['subject']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-from-name"><?php echo esc_html__('Sender name', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-from-name" name="email[from_name]" value="<?php echo esc_attr($settings['email']['from_name']); ?>"></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-from"><?php echo esc_html__('Sender address', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><input id="apezk-from" type="email" name="email[from_address]" value="<?php echo esc_attr($settings['email']['from_address']); ?>"></div>
+                </div>
+                <div class="apezk-row is-top">
+                    <label class="apezk-label" for="apezk-body"><?php echo esc_html__('Message', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control">
+                        <textarea rows="10" id="apezk-body" name="email[body]"><?php echo esc_textarea($settings['email']['body']); ?></textarea>
+                        <p class="apezk-hint">{nisab} {total_assets} {liabilities} {net} {rate} {zakat} {currency} {link}</p>
+                    </div>
+                </div>
+                <div class="apezk-row is-top">
+                    <span class="apezk-label"><?php echo esc_html__('Admin', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('email[notify_admin]', $settings['email']['notify_admin'], __('Email the site admin when a calculation is saved. The figures are not included.', 'ape-zakat-calculator')); ?></div>
+                </div>
+            </div>
         <?php endif; ?>
 
         <?php if ($tab === 'advanced') : ?>
-            <table class="form-table" role="presentation">
-                <tr><th scope="row"><?php echo esc_html__('Debug', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('advanced[debug]', $settings['advanced']['debug'], __('Write a short note to the error log when a save is rejected. Amounts and email addresses are not logged.', 'ape-zakat-calculator')); ?></td></tr>
-                <tr><th scope="row"><?php echo esc_html__('REST API', 'ape-zakat-calculator'); ?></th><td><?php apezk_check('advanced[rest_enabled]', $settings['advanced']['rest_enabled'], __('Allow save and retrieve requests', 'ape-zakat-calculator')); ?></td></tr>
-                <tr><th scope="row"><label for="apezk-retention"><?php echo esc_html__('Keep saved calculations', 'ape-zakat-calculator'); ?></label></th><td><input class="small-text" type="number" min="1" max="3650" id="apezk-retention" name="advanced[retention_days]" value="<?php echo esc_attr((string) $settings['advanced']['retention_days']); ?>"> <?php echo esc_html__('days', 'ape-zakat-calculator'); ?></td></tr>
-                <tr><th scope="row"><label for="apezk-css"><?php echo esc_html__('Custom CSS', 'ape-zakat-calculator'); ?></label></th><td><textarea class="large-text code" rows="6" id="apezk-css" name="advanced[custom_css]"><?php echo esc_textarea($settings['advanced']['custom_css']); ?></textarea></td></tr>
-            </table>
-            <h2><?php echo esc_html__('Danger zone', 'ape-zakat-calculator'); ?></h2>
-            <?php apezk_check('delete_confirm', false, __('Delete every saved calculation', 'ape-zakat-calculator')); ?>
-            <p><button type="submit" class="button" name="apezk_action" value="delete_calculations"><?php echo esc_html__('Delete saved calculations', 'ape-zakat-calculator'); ?></button></p>
-            <?php apezk_check('reset_confirm', false, __('Reset every zakat setting to its default', 'ape-zakat-calculator')); ?>
-            <p><button type="submit" class="button" name="apezk_action" value="reset_all"><?php echo esc_html__('Reset all settings', 'ape-zakat-calculator'); ?></button></p>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Advanced', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-row is-top">
+                    <span class="apezk-label"><?php echo esc_html__('Debug', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('advanced[debug]', $settings['advanced']['debug'], __('Write a short note to the error log when a save is rejected. Amounts and email addresses are not logged.', 'ape-zakat-calculator')); ?></div>
+                </div>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('REST API', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control"><?php apezk_check('advanced[rest_enabled]', $settings['advanced']['rest_enabled'], __('Allow save and retrieve requests', 'ape-zakat-calculator')); ?></div>
+                </div>
+                <div class="apezk-row">
+                    <label class="apezk-label" for="apezk-retention"><?php echo esc_html__('Keep saved calculations', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="1" max="3650" id="apezk-retention" name="advanced[retention_days]" value="<?php echo esc_attr((string) $settings['advanced']['retention_days']); ?>"><span><?php echo esc_html__('days', 'ape-zakat-calculator'); ?></span></div></div>
+                </div>
+                <div class="apezk-row is-top">
+                    <label class="apezk-label" for="apezk-css"><?php echo esc_html__('Custom CSS', 'ape-zakat-calculator'); ?></label>
+                    <div class="apezk-control"><textarea class="code" rows="6" id="apezk-css" name="advanced[custom_css]"><?php echo esc_textarea($settings['advanced']['custom_css']); ?></textarea></div>
+                </div>
+            </div>
+            <div class="apezk-section">
+                <h2 class="apezk-section-title"><?php echo esc_html__('Danger zone', 'ape-zakat-calculator'); ?></h2>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('Saved calculations', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control">
+                        <?php apezk_check('delete_confirm', false, __('Delete every saved calculation', 'ape-zakat-calculator')); ?>
+                        <div class="apezk-actions">
+                            <button type="submit" class="apezk-btn apezk-btn-ghost" name="apezk_action" value="delete_calculations"><?php echo esc_html__('Delete saved calculations', 'ape-zakat-calculator'); ?></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="apezk-row">
+                    <span class="apezk-label"><?php echo esc_html__('Settings', 'ape-zakat-calculator'); ?></span>
+                    <div class="apezk-control">
+                        <?php apezk_check('reset_confirm', false, __('Reset every zakat setting to its default', 'ape-zakat-calculator')); ?>
+                        <div class="apezk-actions">
+                            <button type="submit" class="apezk-btn apezk-btn-ghost" name="apezk_action" value="reset_all"><?php echo esc_html__('Reset all settings', 'ape-zakat-calculator'); ?></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         <?php endif; ?>
-
-        <?php submit_button(__('Save changes', 'ape-zakat-calculator')); ?>
     </form>
+            </div>
+        </div>
+    </div>
 </div>

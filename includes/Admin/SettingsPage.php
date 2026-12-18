@@ -35,6 +35,7 @@ class SettingsPage
     public function register(): void
     {
         add_action('admin_menu', [$this, 'menu']);
+        add_action('admin_menu', [$this, 'placeAfterDashboard'], 999);
         add_action('admin_init', [$this, 'handle']);
         add_action('admin_enqueue_scripts', [$this, 'assets']);
     }
@@ -51,6 +52,56 @@ class SettingsPage
         );
     }
 
+    /**
+     * Dashboard is stored on a string key, so it sorts below this item.
+     * Keep Dashboard directly above Zakat Calculator.
+     */
+    public function placeAfterDashboard(): void
+    {
+        global $submenu;
+
+        $parent = 'ape-donate.php';
+        if (empty($submenu[$parent]) || !is_array($submenu[$parent])) {
+            return;
+        }
+
+        $dashboardKey = null;
+        $zakatKey = null;
+
+        foreach ($submenu[$parent] as $key => $item) {
+            $slug = isset($item[2]) ? (string) $item[2] : '';
+            if ($dashboardKey === null && ($key === 'dashboard' || str_contains($slug, '#/dashboard'))) {
+                $dashboardKey = $key;
+            }
+            if ($zakatKey === null && $slug === 'ape-zakat') {
+                $zakatKey = $key;
+            }
+        }
+
+        if ($dashboardKey === null || $zakatKey === null) {
+            return;
+        }
+
+        $dashboard = $submenu[$parent][$dashboardKey];
+        $zakat = $submenu[$parent][$zakatKey];
+        $ordered = [];
+        $placed = false;
+
+        foreach ($submenu[$parent] as $key => $item) {
+            if ($key === $dashboardKey || $key === $zakatKey) {
+                if (!$placed) {
+                    $ordered[$dashboardKey] = $dashboard;
+                    $ordered[$zakatKey] = $zakat;
+                    $placed = true;
+                }
+                continue;
+            }
+            $ordered[$key] = $item;
+        }
+
+        $submenu[$parent] = $ordered;
+    }
+
     public function assets(string $hook): void
     {
         if (!isset($_GET['page']) || $_GET['page'] !== 'ape-zakat') {
@@ -58,6 +109,7 @@ class SettingsPage
         }
 
         wp_enqueue_style('wp-color-picker');
+        wp_enqueue_style('ape-zakat-open-sans', 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap', [], null);
         $css = APEZK_PATH . 'assets/css/admin.css';
         $js = APEZK_PATH . 'assets/js/admin.js';
         wp_enqueue_style('ape-zakat-admin', APEZK_URL . 'assets/css/admin.css', [], file_exists($css) ? (string) filemtime($css) : APEZK_VERSION);
@@ -159,6 +211,8 @@ class SettingsPage
         }
 
         $settings = Settings::get();
+        $donationCurrency = Settings::donationCurrency();
+        $currencies = Settings::currencyChoices();
         $notice = get_transient($this->noticeKey());
         if (is_array($notice)) {
             delete_transient($this->noticeKey());

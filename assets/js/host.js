@@ -9,10 +9,26 @@
         return location.hash === '#/zakat' || location.hash.indexOf('#/zakat?') === 0 || location.hash.indexOf('#/zakat/') === 0;
     }
 
+    function frameSrc() {
+        var base = window.ajaxurl || 'admin-ajax.php';
+        return base + (base.indexOf('?') === -1 ? '?' : '&') + 'action=apezk_embed&tab=general';
+    }
+
     function markLink() {
         document.querySelectorAll('a.apezk-menu-link').forEach(function (link) {
             link.classList.toggle('router-link-active', showing());
         });
+    }
+
+    function ensure(main) {
+        if (frame || !main) {
+            return;
+        }
+        frame = document.createElement('iframe');
+        frame.className = 'apezk-frame';
+        frame.title = 'Zakat Calculator';
+        frame.src = frameSrc();
+        main.appendChild(frame);
     }
 
     function sync() {
@@ -23,21 +39,8 @@
         }
 
         document.body.classList.toggle('apezk-in-app', showing());
-
-        if (!showing()) {
-            document.querySelectorAll('.apezk-frame').forEach(function (node) {
-                node.remove();
-            });
-            frame = null;
-            return;
-        }
-
-        if (!frame) {
-            frame = document.createElement('iframe');
-            frame.className = 'apezk-frame';
-            frame.title = 'Zakat Calculator';
-            frame.src = 'admin.php?page=ape-zakat&apezk_embed=1&tab=general';
-            main.appendChild(frame);
+        if (showing()) {
+            ensure(main);
         }
     }
 
@@ -77,6 +80,14 @@
 
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
-
     setInterval(sync, 200);
+
+    var warm = function () {
+        ensure(content());
+    };
+    if (window.requestIdleCallback) {
+        requestIdleCallback(warm, { timeout: 1200 });
+    } else {
+        setTimeout(warm, 600);
+    }
 })();

@@ -3,11 +3,15 @@ body.apezk-in-app .apedo_main_content > :not(.apezk-frame) {
 }
 
 .apezk-frame {
-    display: block;
+    display: none;
     width: 100%;
     height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
     border: 0;
     background: #f8f9fc;
+}
+
+body.apezk-in-app .apezk-frame {
+    display: block;
 }
 
 .apedo-sidebar .apedo-menu a.apezk-menu-link.router-link-active {

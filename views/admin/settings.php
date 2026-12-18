@@ -73,9 +73,16 @@ $percentFields = [
     'business_other' => __('Other business assets', 'ape-zakat-calculator'),
 ];
 $embed = !empty($embed);
-$pageArgs = ['page' => 'ape-zakat'];
-if ($embed) {
-    $pageArgs['apezk_embed'] = '1';
+$embedUrl = isset($embedUrl) ? (string) $embedUrl : '';
+if ($embedUrl !== '') {
+    $apezkBase = $embedUrl;
+    $pageArgs = [];
+} else {
+    $apezkBase = admin_url('admin.php');
+    $pageArgs = ['page' => 'ape-zakat'];
+    if ($embed) {
+        $pageArgs['apezk_embed'] = '1';
+    }
 }
 ?>
 <div class="wrap apezk-admin">
@@ -98,12 +105,12 @@ if ($embed) {
             <aside class="apezk-sidebar">
                 <nav class="apezk-nav" aria-label="<?php echo esc_attr__('Zakat Calculator settings', 'ape-zakat-calculator'); ?>">
                     <?php foreach ($tabs as $key => $label) : ?>
-                        <a class="<?php echo $key === $tab ? 'apezk-nav-current' : ''; ?>" href="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $key]), admin_url('admin.php'))); ?>"><?php echo esc_html($label); ?></a>
+                        <a class="<?php echo $key === $tab ? 'apezk-nav-current' : ''; ?>" href="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $key]), $apezkBase)); ?>"><?php echo esc_html($label); ?></a>
                     <?php endforeach; ?>
                 </nav>
             </aside>
             <div class="apezk-detail">
-    <form id="apezk-settings-form" method="post" action="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $tab]), admin_url('admin.php'))); ?>">
+    <form id="apezk-settings-form" method="post" action="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $tab]), $apezkBase)); ?>">
         <?php wp_nonce_field('apezk_settings', 'apezk_nonce'); ?>
         <input type="hidden" name="apezk_tab" value="<?php echo esc_attr($tab); ?>">
         <input type="hidden" name="apezk_action" value="save">

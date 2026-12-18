@@ -1,6 +1,17 @@
 jQuery(function ($) {
     $('.apezk-color').wpColorPicker();
     document.querySelectorAll('.apezk-control select').forEach(enhanceSelect);
+
+    var cancel = document.getElementById('apezk-cancel');
+    if (cancel) {
+        cancel.addEventListener('click', function () {
+            if (window.parent && window.parent !== window) {
+                window.parent.location.hash = '#/settings/general';
+                return;
+            }
+            window.location.href = 'admin.php?page=ape-donate.php#/settings/general';
+        });
+    }
 });
 
 function enhanceSelect(select) {

@@ -35,7 +35,8 @@ class SettingsPage
     public function register(): void
     {
         add_action('admin_menu', [$this, 'menu']);
-        add_action('admin_menu', [$this, 'placeAfterDashboard'], 999);
+        add_action('admin_menu', [$this, 'keepDashboardFirst'], 999);
+        add_action('admin_head', [$this, 'hideWordPressMenuItem']);
         add_action('admin_init', [$this, 'handle']);
         add_action('admin_enqueue_scripts', [$this, 'assets']);
     }
@@ -53,10 +54,10 @@ class SettingsPage
     }
 
     /**
-     * Dashboard is stored on a string key, so it sorts below this item.
-     * Keep Dashboard directly above Zakat Calculator.
+     * Dashboard uses a string key, so it can sort below this screen.
+     * Keep it first so Ape Donate still opens the dashboard.
      */
-    public function placeAfterDashboard(): void
+    public function keepDashboardFirst(): void
     {
         global $submenu;
 
@@ -66,46 +67,46 @@ class SettingsPage
         }
 
         $dashboardKey = null;
-        $zakatKey = null;
-
         foreach ($submenu[$parent] as $key => $item) {
             $slug = isset($item[2]) ? (string) $item[2] : '';
-            if ($dashboardKey === null && ($key === 'dashboard' || str_contains($slug, '#/dashboard'))) {
+            if ($key === 'dashboard' || str_contains($slug, '#/dashboard')) {
                 $dashboardKey = $key;
-            }
-            if ($zakatKey === null && $slug === 'ape-zakat') {
-                $zakatKey = $key;
+                break;
             }
         }
 
-        if ($dashboardKey === null || $zakatKey === null) {
+        if ($dashboardKey === null || array_key_first($submenu[$parent]) === $dashboardKey) {
             return;
         }
 
         $dashboard = $submenu[$parent][$dashboardKey];
-        $zakat = $submenu[$parent][$zakatKey];
-        $ordered = [];
-        $placed = false;
+        unset($submenu[$parent][$dashboardKey]);
+        $submenu[$parent] = [$dashboardKey => $dashboard] + $submenu[$parent];
+    }
 
-        foreach ($submenu[$parent] as $key => $item) {
-            if ($key === $dashboardKey || $key === $zakatKey) {
-                if (!$placed) {
-                    $ordered[$dashboardKey] = $dashboard;
-                    $ordered[$zakatKey] = $zakat;
-                    $placed = true;
-                }
-                continue;
-            }
-            $ordered[$key] = $item;
-        }
-
-        $submenu[$parent] = $ordered;
+    /**
+     * The calculator opens from the Ape Donate sidebar, after Settings.
+     * The WordPress submenu entry stays registered so the screen still loads.
+     */
+    public function hideWordPressMenuItem(): void
+    {
+        echo '<style>#toplevel_page_ape-donate .wp-submenu li:has(> a[href="admin.php?page=ape-zakat"]){display:none!important}</style>';
     }
 
     public function assets(string $hook): void
     {
+        if ($hook === 'toplevel_page_ape-donate') {
+            $this->enqueueHost();
+        }
+
         if (!isset($_GET['page']) || $_GET['page'] !== 'ape-zakat') {
             return;
+        }
+
+        if ($this->isEmbed()) {
+            add_filter('admin_body_class', static function (string $classes): string {
+                return $classes . ' apezk-embed';
+            });
         }
 
         wp_enqueue_style('wp-color-picker');
@@ -191,10 +192,15 @@ class SettingsPage
             'updated' => $errors === [] && isset($args['updated']),
         ], 60);
 
-        wp_safe_redirect(add_query_arg(array_merge([
+        $query = [
             'page' => 'ape-zakat',
             'tab' => $tab,
-        ], $args), admin_url('admin.php')));
+        ];
+        if ($this->isEmbed()) {
+            $query['apezk_embed'] = '1';
+        }
+
+        wp_safe_redirect(add_query_arg(array_merge($query, $args), admin_url('admin.php')));
         exit;
     }
 
@@ -230,7 +236,22 @@ class SettingsPage
             (string) $settings['general']['currency_position']
         );
 
+        $embed = $this->isEmbed();
+
         include APEZK_PATH . 'views/admin/settings.php';
+    }
+
+    private function isEmbed(): bool
+    {
+        return isset($_REQUEST['apezk_embed']) && (string) wp_unslash($_REQUEST['apezk_embed']) === '1';
+    }
+
+    private function enqueueHost(): void
+    {
+        $css = APEZK_PATH . 'assets/css/host.css';
+        $js = APEZK_PATH . 'assets/js/host.js';
+        wp_enqueue_style('ape-zakat-host', APEZK_URL . 'assets/css/host.css', [], file_exists($css) ? (string) filemtime($css) : APEZK_VERSION);
+        wp_enqueue_script('ape-zakat-host', APEZK_URL . 'assets/js/host.js', [], file_exists($js) ? (string) filemtime($js) : APEZK_VERSION, true);
     }
 
     private function noticeKey(): string

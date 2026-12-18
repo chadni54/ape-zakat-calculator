@@ -1,0 +1,18 @@
+body.apezk-in-app .apedo_main_content > :not(.apezk-frame) {
+    display: none !important;
+}
+
+.apezk-frame {
+    display: block;
+    width: 100%;
+    height: calc(100vh - var(--wp-admin--admin-bar--height, 32px));
+    border: 0;
+    background: #f8f9fc;
+}
+
+.apedo-sidebar .apedo-menu a.apezk-menu-link.router-link-active {
+    background: #f8f9fc;
+    border: 1px solid rgba(138, 138, 138, 0.2705882353);
+    border-radius: 8px;
+    color: #0d0d12;
+}

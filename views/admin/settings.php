@@ -72,12 +72,20 @@ $percentFields = [
     'business_stock' => __('Business stock', 'ape-zakat-calculator'),
     'business_other' => __('Other business assets', 'ape-zakat-calculator'),
 ];
+$embed = !empty($embed);
+$pageArgs = ['page' => 'ape-zakat'];
+if ($embed) {
+    $pageArgs['apezk_embed'] = '1';
+}
 ?>
 <div class="wrap apezk-admin">
     <div class="apezk-page">
         <header class="apezk-header">
             <h1><?php echo esc_html__('Zakat Calculator', 'ape-zakat-calculator'); ?></h1>
-            <button type="submit" class="apezk-btn apezk-btn-primary" form="apezk-settings-form"><?php echo esc_html__('Save Change', 'ape-zakat-calculator'); ?></button>
+            <div class="apezk-header-actions">
+                <button type="button" class="apezk-btn apezk-btn-ghost" id="apezk-cancel"><?php echo esc_html__('Cancel', 'ape-zakat-calculator'); ?></button>
+                <button type="submit" class="apezk-btn apezk-btn-primary" form="apezk-settings-form"><?php echo esc_html__('Save Change', 'ape-zakat-calculator'); ?></button>
+            </div>
         </header>
 
         <?php if (!empty($notice['errors']) && is_array($notice['errors'])) : ?>
@@ -90,12 +98,12 @@ $percentFields = [
             <aside class="apezk-sidebar">
                 <nav class="apezk-nav" aria-label="<?php echo esc_attr__('Zakat Calculator settings', 'ape-zakat-calculator'); ?>">
                     <?php foreach ($tabs as $key => $label) : ?>
-                        <a class="<?php echo $key === $tab ? 'apezk-nav-current' : ''; ?>" href="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $key], admin_url('admin.php'))); ?>"><?php echo esc_html($label); ?></a>
+                        <a class="<?php echo $key === $tab ? 'apezk-nav-current' : ''; ?>" href="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $key]), admin_url('admin.php'))); ?>"><?php echo esc_html($label); ?></a>
                     <?php endforeach; ?>
                 </nav>
             </aside>
             <div class="apezk-detail">
-    <form id="apezk-settings-form" method="post" action="<?php echo esc_url(add_query_arg(['page' => 'ape-zakat', 'tab' => $tab], admin_url('admin.php'))); ?>">
+    <form id="apezk-settings-form" method="post" action="<?php echo esc_url(add_query_arg(array_merge($pageArgs, ['tab' => $tab]), admin_url('admin.php'))); ?>">
         <?php wp_nonce_field('apezk_settings', 'apezk_nonce'); ?>
         <input type="hidden" name="apezk_tab" value="<?php echo esc_attr($tab); ?>">
         <input type="hidden" name="apezk_action" value="save">

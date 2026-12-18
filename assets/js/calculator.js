@@ -1,0 +1,963 @@
+(function () {
+    'use strict';
+
+    var engine = window.ApeZakatEngine;
+    if (!engine) {
+        return;
+    }
+
+    function bootAll() {
+        var nodes = document.querySelectorAll('.ape-zakat');
+        Array.prototype.forEach.call(nodes, function (root, index) {
+            boot(root, index === 0);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootAll);
+    } else {
+        bootAll();
+    }
+
+    function boot(root, claimHash) {
+        var configNode = root.querySelector('.ape-zakat-config');
+        var app = root.querySelector('.ape-zakat-app');
+        if (!configNode || !app) {
+            return;
+        }
+
+        var config;
+        try {
+            config = JSON.parse(configNode.textContent || '{}');
+        } catch (error) {
+            return;
+        }
+
+        var state = blankState(config);
+        var hash = claimHash ? readHash() : '';
+        if (hash) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            retrieve(hash);
+            return;
+        }
+
+        render();
+
+        function blankState(current) {
+            var values = { debts: { custom: [] } };
+            current.assets.forEach(function (asset) {
+                var entry = { custom: [], defined: {} };
+                asset.fields.forEach(function (field) {
+                    if (field.type === 'money') {
+                        entry[field.key] = '';
+                    }
+                    if (field.type === 'metal') {
+                        entry[field.key] = {
+                            mode: 'weight',
+                            grams: '',
+                            purity: String(field.defaultPurity),
+                            value: ''
+                        };
+                    }
+                    if (field.type === 'pension') {
+                        entry.path = 'known';
+                        entry.amount = '';
+                    }
+                    if (field.type === 'crypto') {
+                        entry.rows = [{ name: '', amount: '' }];
+                    }
+                });
+                values[asset.key] = entry;
+            });
+            current.debts.forEach(function (debt) {
+                values.debts[debt.key] = '';
+                values.debts[debt.key + '_defined'] = {};
+            });
+            return {
+                step: 0,
+                selectedAssets: [],
+                selectedDebts: [],
+                values: values,
+                hawlMet: true,
+                panel: 'wizard',
+                message: '',
+                token: ''
+            };
+        }
+
+        function steps() {
+            var list = [{ type: 'own' }];
+            if (config.debts.length) {
+                list.push({ type: 'owe' });
+            }
+            ordered(state.selectedAssets, config.assets).forEach(function (key) {
+                list.push({ type: 'asset', key: key });
+            });
+            if (ordered(state.selectedDebts, config.debts).length) {
+                list.push({ type: 'debts' });
+            }
+            list.push({ type: 'done' });
+            return list;
+        }
+
+        function render() {
+            var sequence = steps();
+            if (state.step >= sequence.length) {
+                state.step = sequence.length - 1;
+            }
+            if (state.step < 0) {
+                state.step = 0;
+            }
+            var current = sequence[state.step];
+            app.innerHTML = shell(current, sequence);
+            bind(current);
+            paintSummary();
+        }
+
+        function shell(current, sequence) {
+            var progress = '';
+            if (config.showProgress) {
+                var width = Math.round(((state.step + 1) / sequence.length) * 100);
+                progress = '<div class="ape-zakat__progress"><p class="ape-zakat__count">'
+                    + esc(config.strings.step.replace('%1$s', String(state.step + 1)).replace('%2$s', String(sequence.length)))
+                    + '</p><div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
+                    + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div></div>';
+            }
+
+            return '<div class="ape-zakat__card">' + progress
+                + '<div class="ape-zakat__body">' + body(current) + '</div>'
+                + '<div class="ape-zakat__summary" aria-live="polite"></div>'
+                + '<p class="ape-zakat__error" role="alert"></p>'
+                + actions(current)
+                + '</div>';
+        }
+
+        function body(current) {
+            if (state.panel === 'retrieved') {
+                return '<h2>' + esc(config.strings.doneTitle) + '</h2><p class="ape-zakat__lead">' + esc(config.strings.doneText) + '</p>';
+            }
+            if (current.type === 'own') {
+                return '<h2>' + esc(config.title || config.strings.own) + '</h2>'
+                    + '<p class="ape-zakat__lead">' + esc(config.description || '') + '</p>'
+                    + '<h3>' + esc(config.strings.own) + '</h3>'
+                    + '<p class="ape-zakat__help">' + esc(config.strings.ownHelp) + '</p>'
+                    + choices(config.assets, state.selectedAssets, 'own');
+            }
+            if (current.type === 'owe') {
+                return '<h2>' + esc(config.strings.owe) + '</h2><p class="ape-zakat__help">' + esc(config.strings.oweHelp) + '</p>'
+                    + choices(config.debts, state.selectedDebts, 'owe');
+            }
+            if (current.type === 'asset') {
+                var asset = find(config.assets, current.key);
+                return asset ? assetBody(asset) : '';
+            }
+            if (current.type === 'debts') {
+                return debtBody();
+            }
+            return doneBody();
+        }
+
+        function choices(items, selected, name) {
+            return items.map(function (item) {
+                var on = selected.indexOf(item.key) !== -1;
+                return '<label class="ape-zakat__choice' + (on ? ' is-selected' : '') + '"><input type="checkbox" name="'
+                    + name + '" value="' + esc(item.key) + '"' + (on ? ' checked' : '') + '><span><strong>'
+                    + esc(item.title) + '</strong><small>' + esc(item.description || '') + '</small></span></label>';
+            }).join('');
+        }
+
+        function assetBody(asset) {
+            var values = state.values[asset.key];
+            return '<h2>' + esc(asset.title) + '</h2><p class="ape-zakat__help">' + esc(asset.description || '') + '</p>'
+                + asset.fields.map(function (field) {
+                    return fieldHtml(asset.key, field, values);
+                }).join('');
+        }
+
+        function fieldHtml(group, field, values) {
+            if (field.type === 'money') {
+                return moneyField(field.label, values[field.key] || '', 'data-group="' + esc(group) + '" data-key="' + esc(field.key) + '"');
+            }
+            if (field.type === 'metal') {
+                var metal = values[field.key];
+                var weightOn = metal.mode !== 'value';
+                var options = field.purities.map(function (purity) {
+                    var selected = String(purity) === String(metal.purity) ? ' selected' : '';
+                    return '<option value="' + purity + '"' + selected + '>' + purity + '</option>';
+                }).join('');
+                return '<fieldset class="ape-zakat__metal"><legend>' + esc(field.label) + '</legend>'
+                    + '<div class="ape-zakat__switch"><label><input type="radio" name="' + esc(group + '-' + field.key) + '" value="weight"'
+                    + (weightOn ? ' checked' : '') + ' data-mode="' + esc(group) + '" data-metal="' + esc(field.key) + '"> '
+                    + esc(config.strings.weight) + '</label><label><input type="radio" name="' + esc(group + '-' + field.key)
+                    + '" value="value"' + (weightOn ? '' : ' checked') + ' data-mode="' + esc(group) + '" data-metal="' + esc(field.key) + '"> '
+                    + esc(config.strings.value) + '</label></div>'
+                    + '<div ' + (weightOn ? '' : 'hidden') + ' data-weight-panel="' + esc(field.key) + '">'
+                    + moneyField(config.strings.grams, metal.grams, 'data-grams="' + esc(group) + '" data-metal="' + esc(field.key) + '"')
+                    + '<label class="ape-zakat__field"><span>' + esc(config.strings.purity) + '</span><select data-purity="'
+                    + esc(group) + '" data-metal="' + esc(field.key) + '">' + options + '</select></label></div>'
+                    + '<div ' + (weightOn ? 'hidden' : '') + ' data-value-panel="' + esc(field.key) + '">'
+                    + moneyField(config.strings.amount, metal.value, 'data-metal-value="' + esc(group) + '" data-metal="' + esc(field.key) + '"')
+                    + '</div>' + (field.priceMinor > 0 ? '' : '<p class="ape-zakat__note">' + esc(config.strings.priceMissing) + '</p>')
+                    + '</fieldset>';
+            }
+            if (field.type === 'pension') {
+                var known = values.path !== 'unknown';
+                return '<div class="ape-zakat__switch"><label><input type="radio" name="pension-path" value="known"'
+                    + (known ? ' checked' : '') + '> ' + esc(config.strings.knownPension) + '</label><label><input type="radio" name="pension-path" value="unknown"'
+                    + (known ? '' : ' checked') + '> ' + esc(config.strings.unknownPension) + '</label></div>'
+                    + moneyField(config.strings.amount, values.amount || '', 'data-pension="1"');
+            }
+            if (field.type === 'crypto') {
+                return (values.rows || []).map(function (row, index) {
+                    return '<div class="ape-zakat__row"><label class="ape-zakat__field"><span>' + esc(config.strings.cryptoName)
+                        + '</span><input type="text" data-crypto-name="' + index + '" value="' + esc(row.name) + '"></label>'
+                        + moneyField(config.strings.amount, row.amount, 'data-crypto-amount="' + index + '"')
+                        + (index > 0 ? '<button type="button" class="ape-zakat__remove" data-remove-crypto="' + index + '">' + esc(config.strings.remove) + '</button>' : '')
+                        + '</div>';
+                }).join('') + '<button type="button" class="ape-zakat__add" data-add-crypto="1">' + esc(config.strings.addCrypto) + '</button>';
+            }
+            if (field.type === 'repeater') {
+                return repeater(group, values.custom || [], 'asset');
+            }
+            return '';
+        }
+
+        function moneyField(label, value, attrs) {
+            return '<label class="ape-zakat__field"><span>' + esc(label) + '</span><input type="text" inputmode="decimal" autocomplete="off" value="'
+                + esc(value || '') + '" ' + attrs + '></label>';
+        }
+
+        function repeater(group, rows, kind) {
+            var html = rows.map(function (row, index) {
+                return '<div class="ape-zakat__row-actions">'
+                    + '<input type="text" placeholder="' + esc(config.strings.name) + '" data-custom-label="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.label || '') + '">'
+                    + '<input type="text" inputmode="decimal" placeholder="' + esc(config.strings.amount) + '" data-custom-amount="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.amount || '') + '">'
+                    + '<button type="button" class="ape-zakat__remove" data-remove-custom="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '">' + esc(config.strings.remove) + '</button></div>';
+            }).join('');
+            return html + '<button type="button" class="ape-zakat__add" data-add-custom="' + esc(group) + '" data-kind="' + kind + '">' + esc(config.strings.add) + '</button>';
+        }
+
+        function debtBody() {
+            var selected = ordered(state.selectedDebts, config.debts);
+            var html = '<h2>' + esc(config.strings.owe) + '</h2>';
+            var allowCustom = false;
+            selected.forEach(function (key) {
+                var debt = find(config.debts, key);
+                if (!debt) {
+                    return;
+                }
+                if (debt.allowCustom) {
+                    allowCustom = true;
+                }
+                html += '<h3>' + esc(debt.title) + '</h3><p class="ape-zakat__help">' + esc(debt.description || '') + '</p>';
+                if (!debt.deductible) {
+                    html += '<p class="ape-zakat__note">' + esc(config.strings.notDeducted) + '</p>';
+                }
+                html += moneyField(config.strings.amount, state.values.debts[key] || '', 'data-debt="' + esc(key) + '"');
+                (debt.extra || []).forEach(function (extra, index) {
+                    var defined = state.values.debts[key + '_defined'] || {};
+                    html += moneyField(extra.label, defined[index] || '', 'data-debt-defined="' + esc(key) + '" data-index="' + index + '"');
+                });
+            });
+            if (allowCustom) {
+                html += repeater('debts', state.values.debts.custom || [], 'debt');
+            }
+            return html;
+        }
+
+        function doneBody() {
+            var hawl = '';
+            if (config.hawlEnabled) {
+                hawl = '<fieldset class="ape-zakat__field"><legend>' + esc(config.strings.hawlQuestion) + '</legend>'
+                    + '<label class="ape-zakat__choice"><input type="radio" name="hawl" value="yes"' + (state.hawlMet ? ' checked' : '') + '> <span>' + esc(config.strings.hawlYes) + '</span></label>'
+                    + '<label class="ape-zakat__choice"><input type="radio" name="hawl" value="no"' + (state.hawlMet ? '' : ' checked') + '> <span>' + esc(config.strings.hawlNo) + '</span></label></fieldset>';
+            }
+            var saveForm = '';
+            if (state.panel === 'save') {
+                saveForm = '<form class="ape-zakat__save" novalidate>'
+                    + (config.emailEnabled ? '<label class="ape-zakat__field"><span>' + esc(config.strings.email) + '</span><input type="email" name="email" required autocomplete="email"></label>' : '')
+                    + '<label class="ape-zakat__choice"><input type="checkbox" name="marketing"> <span>' + esc(config.strings.consent) + '</span></label>'
+                    + '<div class="ape-zakat__hp" aria-hidden="true"><label>Leave blank<input type="text" name="apezk_hp" tabindex="-1" autocomplete="off"></label></div>'
+                    + '<button type="submit" class="ape-zakat__primary">' + esc(config.emailEnabled ? config.strings.send : config.strings.save) + '</button></form>';
+            }
+            if (state.panel === 'kept') {
+                saveForm = '<p class="ape-zakat__note">' + esc(config.strings.kept) + '</p>';
+            }
+            if (state.message) {
+                saveForm += '<p class="ape-zakat__note">' + esc(state.message) + '</p>';
+            }
+            if (state.token) {
+                saveForm += '<p class="ape-zakat__note"><strong>' + esc(config.strings.code) + '</strong> ' + esc(state.token) + '</p>';
+            }
+            return '<h2>' + esc(config.strings.doneTitle) + '</h2><p class="ape-zakat__lead">' + esc(config.strings.doneText) + '</p>'
+                + hawl + saveForm;
+        }
+
+        function actions(current) {
+            var back = config.showBack && state.step > 0 && state.panel !== 'retrieved'
+                ? '<button type="button" class="ape-zakat__back">' + esc(config.strings.back) + '</button>'
+                : '';
+            if (state.panel === 'retrieved') {
+                return '';
+            }
+            if (current.type === 'done') {
+                if (state.panel === 'save' || state.panel === 'kept') {
+                    return back ? '<div class="ape-zakat__actions">' + back + '</div>' : '';
+                }
+                var buttons = '';
+                if (config.saveEnabled) {
+                    buttons += '<button type="button" class="ape-zakat__primary" data-open-save="1">' + esc(config.strings.save) + '</button>';
+                }
+                buttons += '<button type="button" class="ape-zakat__ghost" data-skip="1">' + esc(config.strings.skip) + '</button>';
+                return '<div class="ape-zakat__stack">' + back + buttons + '</div>';
+            }
+            return '<div class="ape-zakat__actions">' + back + '<button type="button" class="ape-zakat__next">' + esc(config.strings.next) + '</button></div>';
+        }
+
+        function bind(current) {
+            Array.prototype.forEach.call(app.querySelectorAll('input[type="checkbox"][name="own"], input[type="checkbox"][name="owe"]'), function (input) {
+                input.addEventListener('change', function () {
+                    var list = input.name === 'own' ? state.selectedAssets : state.selectedDebts;
+                    var key = input.value;
+                    var position = list.indexOf(key);
+                    if (input.checked && position === -1) {
+                        list.push(key);
+                    }
+                    if (!input.checked && position !== -1) {
+                        list.splice(position, 1);
+                    }
+                    input.closest('label').classList.toggle('is-selected', input.checked);
+                });
+            });
+
+            var next = app.querySelector('.ape-zakat__next');
+            if (next) {
+                next.addEventListener('click', function () {
+                    if (!validateStep(current)) {
+                        return;
+                    }
+                    state.step += 1;
+                    render();
+                });
+            }
+            var back = app.querySelector('.ape-zakat__back');
+            if (back) {
+                back.addEventListener('click', function () {
+                    if (state.panel === 'save' || state.panel === 'kept') {
+                        state.panel = 'wizard';
+                        state.message = '';
+                        state.token = '';
+                        state.savedSummary = null;
+                        render();
+                        return;
+                    }
+                    state.step -= 1;
+                    state.panel = 'wizard';
+                    render();
+                });
+            }
+
+            bindInputs();
+
+            var addCrypto = app.querySelector('[data-add-crypto]');
+            if (addCrypto) {
+                addCrypto.addEventListener('click', function () {
+                    state.values.crypto.rows.push({ name: '', amount: '' });
+                    render();
+                });
+            }
+            Array.prototype.forEach.call(app.querySelectorAll('[data-remove-crypto]'), function (button) {
+                button.addEventListener('click', function () {
+                    state.values.crypto.rows.splice(parseInt(button.getAttribute('data-remove-crypto'), 10), 1);
+                    render();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-add-custom]'), function (button) {
+                button.addEventListener('click', function () {
+                    customList(button.getAttribute('data-add-custom'), button.getAttribute('data-kind')).push({ label: '', amount: '' });
+                    render();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-remove-custom]'), function (button) {
+                button.addEventListener('click', function () {
+                    customList(button.getAttribute('data-remove-custom'), button.getAttribute('data-kind')).splice(parseInt(button.getAttribute('data-index'), 10), 1);
+                    render();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-edit]'), function (button) {
+                button.addEventListener('click', function () {
+                    var key = button.getAttribute('data-edit');
+                    var index = steps().findIndex(function (step) {
+                        return step.type === 'asset' && step.key === key;
+                    });
+                    if (key === 'debts') {
+                        index = steps().findIndex(function (step) {
+                            return step.type === 'debts';
+                        });
+                    }
+                    if (index >= 0) {
+                        state.savedSummary = null;
+                        state.step = index;
+                        state.panel = 'wizard';
+                        render();
+                    }
+                });
+            });
+
+            var openSave = app.querySelector('[data-open-save]');
+            if (openSave) {
+                openSave.addEventListener('click', function () {
+                    if (!validateStep(current)) {
+                        return;
+                    }
+                    state.panel = 'save';
+                    render();
+                });
+            }
+            var skip = app.querySelector('[data-skip]');
+            if (skip) {
+                skip.addEventListener('click', function () {
+                    state.panel = 'kept';
+                    state.message = '';
+                    state.token = '';
+                    render();
+                });
+            }
+            var form = app.querySelector('.ape-zakat__save');
+            if (form) {
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    save(form);
+                });
+            }
+        }
+
+        function bindInputs() {
+            Array.prototype.forEach.call(app.querySelectorAll('[data-key]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values[input.getAttribute('data-group')][input.getAttribute('data-key')] = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-mode]'), function (input) {
+                input.addEventListener('change', function () {
+                    state.values[input.getAttribute('data-mode')][input.getAttribute('data-metal')].mode = input.value;
+                    render();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-grams]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values[input.getAttribute('data-grams')][input.getAttribute('data-metal')].grams = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-purity]'), function (input) {
+                input.addEventListener('change', function () {
+                    state.values[input.getAttribute('data-purity')][input.getAttribute('data-metal')].purity = input.value;
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-metal-value]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values[input.getAttribute('data-metal-value')][input.getAttribute('data-metal')].value = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            var pension = app.querySelector('[data-pension]');
+            if (pension) {
+                pension.addEventListener('input', function () {
+                    state.values.pensions.amount = pension.value;
+                    mark(pension);
+                    paintSummary();
+                });
+            }
+            Array.prototype.forEach.call(app.querySelectorAll('input[name="pension-path"]'), function (input) {
+                input.addEventListener('change', function () {
+                    state.values.pensions.path = input.value;
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-crypto-name]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values.crypto.rows[parseInt(input.getAttribute('data-crypto-name'), 10)].name = input.value;
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-crypto-amount]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values.crypto.rows[parseInt(input.getAttribute('data-crypto-amount'), 10)].amount = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-debt]'), function (input) {
+                input.addEventListener('input', function () {
+                    state.values.debts[input.getAttribute('data-debt')] = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-debt-defined]'), function (input) {
+                input.addEventListener('input', function () {
+                    var key = input.getAttribute('data-debt-defined');
+                    state.values.debts[key + '_defined'][input.getAttribute('data-index')] = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-custom-label]'), function (input) {
+                input.addEventListener('input', function () {
+                    customList(input.getAttribute('data-custom-label'), input.getAttribute('data-kind'))[parseInt(input.getAttribute('data-index'), 10)].label = input.value;
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('[data-custom-amount]'), function (input) {
+                input.addEventListener('input', function () {
+                    customList(input.getAttribute('data-custom-amount'), input.getAttribute('data-kind'))[parseInt(input.getAttribute('data-index'), 10)].amount = input.value;
+                    mark(input);
+                    paintSummary();
+                });
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('input[name="hawl"]'), function (input) {
+                input.addEventListener('change', function () {
+                    state.hawlMet = input.value === 'yes';
+                    paintSummary();
+                });
+            });
+        }
+
+        function customList(group, kind) {
+            if (kind === 'debt') {
+                return state.values.debts.custom;
+            }
+            return state.values[group].custom;
+        }
+
+        function mark(input) {
+            var parsed = engine.parse(input.value, input.hasAttribute('data-grams') ? gramFormat() : config.currency);
+            input.classList.toggle('is-invalid', parsed === null);
+        }
+
+        function gramFormat() {
+            return {
+                places: 3,
+                decimal: config.currency.decimal,
+                thousand: config.currency.thousand
+            };
+        }
+
+        function validateStep(current) {
+            var error = app.querySelector('.ape-zakat__error');
+            if (current.type === 'own' && state.selectedAssets.length === 0) {
+                error.textContent = config.strings.chooseOne;
+                return false;
+            }
+            var invalid = app.querySelector('input.is-invalid');
+            if (invalid) {
+                error.textContent = config.strings.invalid;
+                return false;
+            }
+            error.textContent = '';
+            return true;
+        }
+
+        function snapshot() {
+            var lines = [];
+            var debts = [];
+            var invalid = false;
+            ordered(state.selectedAssets, config.assets).forEach(function (key) {
+                var asset = find(config.assets, key);
+                var values = state.values[key];
+                if (!asset || !values) {
+                    return;
+                }
+                asset.fields.forEach(function (field) {
+                    if (field.type === 'money') {
+                        var amount = readMoney(values[field.key] || '');
+                        if (amount === null) {
+                            invalid = true;
+                            return;
+                        }
+                        pushLine(lines, key, field, amount);
+                    }
+                    if (field.type === 'metal') {
+                        var metal = values[field.key];
+                        var line = {
+                            group: key,
+                            bucket: field.bucket,
+                            mode: metal.mode === 'value' ? 'value' : 'weight',
+                            percent: field.percent
+                        };
+                        if (line.mode === 'value') {
+                            var value = readMoney(metal.value || '');
+                            if (value === null) {
+                                invalid = true;
+                                return;
+                            }
+                            line.amount = value;
+                            line.amountText = metal.value || '';
+                        } else {
+                            var grams = engine.parse(metal.grams || '', gramFormat());
+                            if (grams === null) {
+                                invalid = true;
+                                return;
+                            }
+                            line.grams = metal.grams || '';
+                            line.purity = parseInt(metal.purity, 10);
+                            line.amount = engine.metalValue(grams, line.purity, field.purityBase, field.priceMinor);
+                        }
+                        lines.push(line);
+                    }
+                    if (field.type === 'pension') {
+                        var pensionAmount = readMoney(values.amount || '');
+                        if (pensionAmount === null) {
+                            invalid = true;
+                            return;
+                        }
+                        var unknown = values.path === 'unknown';
+                        lines.push({
+                            group: key,
+                            bucket: unknown ? field.unknownBucket : field.knownBucket,
+                            amount: pensionAmount,
+                            amountText: values.amount || '',
+                            percent: unknown ? field.unknownPercent : field.knownPercent
+                        });
+                    }
+                    if (field.type === 'crypto') {
+                        (values.rows || []).forEach(function (row) {
+                            var coin = readMoney(row.amount || '');
+                            if (coin === null) {
+                                invalid = true;
+                                return;
+                            }
+                            lines.push({
+                                group: key,
+                                bucket: field.bucket,
+                                amount: coin,
+                                amountText: row.amount || '',
+                                percent: field.percent
+                            });
+                        });
+                    }
+                    if (field.type === 'repeater') {
+                        (values.custom || []).forEach(function (row) {
+                            var customAmount = readMoney(row.amount || '');
+                            if (customAmount === null) {
+                                invalid = true;
+                                return;
+                            }
+                            lines.push({
+                                group: key,
+                                bucket: 'custom',
+                                amount: customAmount,
+                                amountText: row.amount || '',
+                                percent: field.percent
+                            });
+                        });
+                    }
+                });
+            });
+
+            ordered(state.selectedDebts, config.debts).forEach(function (key) {
+                var debt = find(config.debts, key);
+                if (!debt) {
+                    return;
+                }
+                var debtAmount = readMoney(state.values.debts[key] || '');
+                if (debtAmount === null) {
+                    invalid = true;
+                    return;
+                }
+                debts.push({
+                    group: key,
+                    bucket: key,
+                    amount: debtAmount,
+                    amountText: state.values.debts[key] || '',
+                    deductible: !!debt.deductible
+                });
+                (debt.extra || []).forEach(function (extra, index) {
+                    var defined = (state.values.debts[key + '_defined'] || {})[index] || '';
+                    var extraAmount = readMoney(defined);
+                    if (extraAmount === null) {
+                        invalid = true;
+                        return;
+                    }
+                    debts.push({
+                        group: key,
+                        bucket: 'defined',
+                        index: index,
+                        amount: extraAmount,
+                        amountText: defined,
+                        deductible: !!extra.zakatable
+                    });
+                });
+            });
+            (state.values.debts.custom || []).forEach(function (row) {
+                var customDebt = readMoney(row.amount || '');
+                if (customDebt === null) {
+                    invalid = true;
+                    return;
+                }
+                debts.push({
+                    group: 'custom',
+                    bucket: 'custom',
+                    amount: customDebt,
+                    amountText: row.amount || '',
+                    deductible: true
+                });
+            });
+
+            return { lines: lines, debts: debts, invalid: invalid };
+        }
+
+        function pushLine(lines, group, field, amount) {
+            var line = {
+                group: group,
+                bucket: field.bucket,
+                amount: amount,
+                amountText: field.bucket === 'defined' ? undefined : undefined,
+                percent: field.percent
+            };
+            if (field.bucket === 'defined') {
+                line.index = field.index;
+            }
+            var source = state.values[group][field.key] || '';
+            line.amountText = source;
+            lines.push(line);
+        }
+
+        function readMoney(raw) {
+            return engine.parse(raw, config.currency);
+        }
+
+        function resultFrom(data) {
+            return engine.calculate({
+                lines: data.lines,
+                debts: data.debts,
+                nisab: config.nisabMinor,
+                rateHundredths: config.rateHundredths,
+                hawlRequired: config.hawlEnabled,
+                hawlMet: state.hawlMet
+            });
+        }
+
+        function paintSummary() {
+            var box = app.querySelector('.ape-zakat__summary');
+            if (!box) {
+                return;
+            }
+            var current = steps()[state.step];
+            var show = state.panel === 'retrieved' || (current && (current.type === 'asset' || current.type === 'debts' || current.type === 'done'));
+            if (!show) {
+                box.hidden = true;
+                box.innerHTML = '';
+                return;
+            }
+            var data = state.savedSummary ? null : snapshot();
+            if (data && data.invalid) {
+                box.hidden = false;
+                box.innerHTML = '<p class="ape-zakat__note">' + esc(config.strings.invalid) + '</p>';
+                return;
+            }
+            var result = state.savedSummary || resultFrom(data);
+            box.hidden = false;
+            var rows = '';
+            if (state.savedSummary) {
+                (result.groups || []).forEach(function (group) {
+                    rows += '<li><span>' + esc(group.label) + '</span><span>' + esc(group.amount) + '</span></li>';
+                });
+            } else {
+                config.assets.forEach(function (asset) {
+                    if (state.selectedAssets.indexOf(asset.key) === -1 || !result.groups[asset.key]) {
+                        return;
+                    }
+                    rows += '<li><span>' + esc(asset.title)
+                        + (current.type === 'done' ? ' <button type="button" class="ape-zakat__edit" data-edit="' + esc(asset.key) + '">' + esc(config.strings.edit) + '</button>' : '')
+                        + '</span><span>' + esc(engine.formatMinor(result.groups[asset.key], config.currency)) + '</span></li>';
+                });
+            }
+            var note = '';
+            if (result.hawlRequired && result.hawlMet === false) {
+                note = '<p class="ape-zakat__note">' + esc(config.strings.hawlNote) + ' ' + esc(money(result.zakatIfDue)) + '</p>';
+            } else if (result.nisabMet === false) {
+                note = '<p class="ape-zakat__note">' + esc(config.strings.belowNisab) + '</p>';
+            }
+            box.innerHTML = '<h3>' + esc(config.strings.nisab) + '</h3><p class="ape-zakat__nisab">' + esc(money(result.nisab)) + '</p>'
+                + (rows ? '<h3>' + esc(config.strings.youHave) + '</h3><ul>' + rows + '</ul>' : '')
+                + '<dl>'
+                + line(config.strings.total, money(result.totalAssets != null ? result.totalAssets : result.total_assets), false)
+                + line(config.strings.deductible, money(result.deductible != null ? result.deductible : result.liabilities), false)
+                + line(config.strings.net, money(result.net), false)
+                + line(config.strings.zakat + ' (' + esc(config.rateLabel) + '%)', money(result.zakat), true)
+                + '</dl>' + note + (current && current.type === 'done' ? '<p class="ape-zakat__disclaimer">' + esc(config.strings.disclaimer) + '</p>' : '');
+            Array.prototype.forEach.call(box.querySelectorAll('[data-edit]'), function (button) {
+                button.addEventListener('click', function () {
+                    var key = button.getAttribute('data-edit');
+                    var index = steps().findIndex(function (step) {
+                        return step.type === 'asset' && step.key === key;
+                    });
+                    if (index >= 0) {
+                        state.savedSummary = null;
+                        state.step = index;
+                        state.panel = 'wizard';
+                        render();
+                    }
+                });
+            });
+        }
+
+        function line(label, value, total) {
+            return '<div class="ape-zakat__line' + (total ? ' is-total' : '') + '"><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>';
+        }
+
+        function money(value) {
+            if (typeof value === 'string') {
+                return value;
+            }
+            return engine.formatMinor(value || 0, config.currency);
+        }
+
+        function save(form) {
+            var data = snapshot();
+            var error = app.querySelector('.ape-zakat__error');
+            if (data.invalid) {
+                error.textContent = config.strings.invalid;
+                return;
+            }
+            var button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.textContent = config.strings.saving;
+            var payload = {
+                nonce: config.nonce,
+                email: form.email ? form.email.value : '',
+                marketing_consent: !!(form.marketing && form.marketing.checked),
+                company: form.elements.apezk_hp ? form.elements.apezk_hp.value : '',
+                page_url: config.pageUrl,
+                hawl_met: state.hawlMet,
+                lines: data.lines.map(wireLine),
+                debts: data.debts.map(wireDebt)
+            };
+            fetch(config.restUrl + 'calculations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    return { ok: response.ok, body: body };
+                });
+            }).then(function (result) {
+                button.disabled = false;
+                if (!result.ok) {
+                    error.textContent = (result.body && result.body.message) || config.strings.invalid;
+                    button.textContent = config.emailEnabled ? config.strings.send : config.strings.save;
+                    return;
+                }
+                state.message = result.body.message || '';
+                state.token = result.body.token || '';
+                state.panel = 'kept';
+                if (result.body.summary) {
+                    state.savedSummary = normalizeSaved(result.body.summary);
+                }
+                render();
+            }).catch(function () {
+                button.disabled = false;
+                button.textContent = config.emailEnabled ? config.strings.send : config.strings.save;
+                error.textContent = config.strings.invalid;
+            });
+        }
+
+        function wireLine(line) {
+            var item = { group: line.group, bucket: line.bucket };
+            if (line.mode) {
+                item.mode = line.mode;
+                item.purity = line.purity;
+                item.grams = line.grams || '';
+                item.amount = line.amountText || '';
+                return item;
+            }
+            if (line.bucket === 'defined') {
+                item.index = line.index;
+            }
+            item.amount = line.amountText || '';
+            return item;
+        }
+
+        function wireDebt(debt) {
+            var item = { group: debt.group, bucket: debt.bucket, amount: debt.amountText || '' };
+            if (debt.bucket === 'defined') {
+                item.index = debt.index;
+            }
+            return item;
+        }
+
+        function retrieve(token) {
+            app.innerHTML = '<div class="ape-zakat__card"><p class="ape-zakat__help">' + esc(config.strings.saving) + '</p></div>';
+            fetch(config.restUrl + 'calculations/retrieve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nonce: config.nonce, token: token })
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    return { ok: response.ok, body: body };
+                });
+            }).then(function (result) {
+                if (!result.ok || !result.body.summary) {
+                    app.innerHTML = '<div class="ape-zakat__card"><p class="ape-zakat__error">' + esc((result.body && result.body.message) || config.strings.invalid) + '</p></div>';
+                    return;
+                }
+                state.panel = 'retrieved';
+                state.savedSummary = normalizeSaved(result.body.summary);
+                state.step = steps().length - 1;
+                render();
+            }).catch(function () {
+                app.innerHTML = '<div class="ape-zakat__card"><p class="ape-zakat__error">' + esc(config.strings.invalid) + '</p></div>';
+            });
+        }
+
+        function normalizeSaved(summary) {
+            return {
+                groups: summary.groups || [],
+                totalAssets: summary.total_assets,
+                deductible: summary.liabilities,
+                net: summary.net,
+                nisab: summary.nisab,
+                zakat: summary.zakat,
+                zakatIfDue: summary.zakat_if_due,
+                hawlRequired: summary.hawl_required,
+                hawlMet: summary.hawl_met,
+                nisabMet: summary.nisab_met
+            };
+        }
+
+        function ordered(keys, catalog) {
+            return catalog.map(function (item) {
+                return item.key;
+            }).filter(function (key) {
+                return keys.indexOf(key) !== -1;
+            });
+        }
+
+        function find(list, key) {
+            for (var i = 0; i < list.length; i += 1) {
+                if (list[i].key === key) {
+                    return list[i];
+                }
+            }
+            return null;
+        }
+
+        function readHash() {
+            var match = window.location.hash.match(/^#apezk=([a-f0-9]{64})$/i);
+            return match ? match[1] : '';
+        }
+
+        function esc(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    }
+}());

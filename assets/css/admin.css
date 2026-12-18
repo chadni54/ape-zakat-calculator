@@ -1,0 +1,35 @@
+.apezk-admin .nav-tab-wrapper {
+    margin-bottom: 16px;
+}
+
+.apezk-admin .apezk-check {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    margin: 0 16px 8px 0;
+}
+
+.apezk-admin .apezk-card {
+    margin: 0 0 20px;
+    padding: 16px 16px 4px;
+    background: #fff;
+    border: 1px solid #d9dee7;
+    border-radius: 12px;
+}
+
+.apezk-admin .apezk-card legend {
+    padding: 0 6px;
+    font-weight: 700;
+    color: #16324f;
+}
+
+.apezk-admin .apezk-extra {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.apezk-admin .apezk-color {
+    max-width: 140px;
+}

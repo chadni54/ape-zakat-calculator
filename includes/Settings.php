@@ -32,8 +32,6 @@ class Settings
                 'decimal_separator' => '.',
                 'thousand_separator' => ',',
                 'decimal_places' => 2,
-                'show_progress' => true,
-                'show_back' => true,
                 'enable_save' => true,
                 'enable_email' => true,
             ],
@@ -218,6 +216,7 @@ class Settings
         $settings = self::withDonationCurrency(self::merge($defaults, $saved));
         $settings['assets'] = self::assetDefaults();
         $settings['liabilities'] = self::liabilityDefaults();
+        $settings['calculation']['rate_percent'] = '2.5';
 
         return $settings;
     }

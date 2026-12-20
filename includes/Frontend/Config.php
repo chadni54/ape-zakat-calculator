@@ -78,8 +78,6 @@ class Config
             'pageUrl' => esc_url_raw($pageUrl),
             'saveEnabled' => !empty($general['enable_save']) && !empty($settings['advanced']['rest_enabled']),
             'emailEnabled' => !empty($general['enable_email']) && !empty($settings['email']['enabled']),
-            'showProgress' => !empty($general['show_progress']),
-            'showBack' => !empty($general['show_back']),
             'hawlEnabled' => !empty($calculation['hawl_enabled']),
             'title' => (string) Settings::defaults()['general']['title'],
             'description' => (string) Settings::defaults()['general']['description'],

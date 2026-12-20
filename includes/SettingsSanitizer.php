@@ -103,8 +103,6 @@ class SettingsSanitizer
             'decimal_separator' => $decimal,
             'thousand_separator' => $thousand,
             'decimal_places' => self::intBetween($input['decimal_places'] ?? 2, 0, 4),
-            'show_progress' => self::bool($input['show_progress'] ?? false),
-            'show_back' => self::bool($input['show_back'] ?? false),
             'enable_save' => self::bool($input['enable_save'] ?? false),
             'enable_email' => self::bool($input['enable_email'] ?? false),
         ];
@@ -123,16 +121,8 @@ class SettingsSanitizer
             $method = 'silver';
         }
 
-        $rate = Money::percentHundredths((string) ($input['rate_percent'] ?? ''));
-        if ($rate === null || $rate < 10 || $rate > 1000) {
-            $errors[] = __('Zakat percentage must be between 0.1 and 10.', 'ape-zakat-calculator');
-            $rateText = (string) $existing['rate_percent'];
-        } else {
-            $rateText = self::canonicalPercent($rate);
-        }
-
         $clean = $existing;
-        $clean['rate_percent'] = $rateText;
+        $clean['rate_percent'] = '2.5';
         $clean['nisab_method'] = $method;
         $clean['hawl_enabled'] = self::bool($input['hawl_enabled'] ?? false);
         $clean['gold_grams'] = self::decimalText($input['gold_grams'] ?? '', (string) $existing['gold_grams'], 3);

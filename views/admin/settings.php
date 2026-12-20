@@ -149,8 +149,6 @@ if ($embedUrl !== '') {
             <div class="apezk-section">
                 <h2 class="apezk-section-title"><?php echo esc_html__('Behaviour', 'ape-zakat-calculator'); ?></h2>
                 <div class="apezk-switch-grid">
-                    <?php apezk_check('general[show_progress]', $settings['general']['show_progress'], __('Show the progress bar', 'ape-zakat-calculator')); ?>
-                    <?php apezk_check('general[show_back]', $settings['general']['show_back'], __('Show the Back button', 'ape-zakat-calculator')); ?>
                     <?php apezk_check('general[enable_save]', $settings['general']['enable_save'], __('Allow visitors to save a calculation', 'ape-zakat-calculator')); ?>
                     <?php apezk_check('general[enable_email]', $settings['general']['enable_email'], __('Email the saved calculation', 'ape-zakat-calculator')); ?>
                 </div>
@@ -177,8 +175,8 @@ if ($embedUrl !== '') {
                 <div class="apezk-row">
                     <label class="apezk-label" for="apezk-rate"><?php echo esc_html__('Zakat percentage', 'ape-zakat-calculator'); ?></label>
                     <div class="apezk-control">
-                        <div class="apezk-suffix"><input id="apezk-rate" name="calculation[rate_percent]" value="<?php echo esc_attr($settings['calculation']['rate_percent']); ?>"><span>%</span></div>
-                        <p class="apezk-hint"><?php echo esc_html__('Use a dot, for example 2.5. Allowed range 0.1 to 10.', 'ape-zakat-calculator'); ?></p>
+                        <div class="apezk-suffix"><input id="apezk-rate" value="2.5" disabled readonly><span>%</span></div>
+                        <p class="apezk-hint"><?php echo esc_html__('This rate is fixed at 2.5% and cannot be changed.', 'ape-zakat-calculator'); ?></p>
                     </div>
                 </div>
                 <div class="apezk-row">

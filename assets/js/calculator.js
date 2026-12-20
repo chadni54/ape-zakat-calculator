@@ -164,7 +164,7 @@
         }
 
         function backIcon() {
-            if (!config.showBack || state.step < 1 || state.panel === 'retrieved') {
+            if (state.step < 1 || state.panel === 'retrieved') {
                 return '';
             }
             return '<button type="button" class="ape-zakat__back ape-zakat__back-icon" aria-label="' + esc(config.strings.back) + '">'
@@ -181,16 +181,12 @@
         function shell(current, sequence) {
             var title = stepTitle(current);
             var description = stepDescription(current);
-            var count = '';
-            var bar = '';
-            if (config.showProgress) {
-                var width = Math.round(((state.step + 1) / sequence.length) * 100);
-                count = '<p class="ape-zakat__count">'
-                    + esc(config.strings.step.replace('%1$s', String(state.step + 1)).replace('%2$s', String(sequence.length)))
-                    + '</p>';
-                bar = '<div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
-                    + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div>';
-            }
+            var width = Math.round(((state.step + 1) / sequence.length) * 100);
+            var count = '<p class="ape-zakat__count">'
+                + esc(config.strings.step.replace('%1$s', String(state.step + 1)).replace('%2$s', String(sequence.length)))
+                + '</p>';
+            var bar = '<div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
+                + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div>';
             var heading = '';
             var back = backIcon();
             if (back || title || description) {

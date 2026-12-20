@@ -453,8 +453,11 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     box-shadow: none !important;
 }
 
-.apezk-control input[readonly] {
-    background: #f8f9fc;
+.apezk-control input[readonly],
+.apezk-control input:disabled {
+    background: #f8f9fc !important;
+    color: #606266 !important;
+    cursor: not-allowed;
 }
 
 .apezk-shortcode {

@@ -124,6 +124,8 @@ class Config
                 'skip' => __('Continue without saving', 'ape-zakat-calculator'),
                 'kept' => __('Nothing was saved.', 'ape-zakat-calculator'),
                 'email' => __('Email address', 'ape-zakat-calculator'),
+                'emailPlaceholder' => __('Enter your email address', 'ape-zakat-calculator'),
+                'saveLead' => __('Enter an email address and we will send you a link to this calculation. You can use this email later to open the most recent calculation.', 'ape-zakat-calculator'),
                 'consent' => __('You can email me about future appeals. This is separate from saving the calculation.', 'ape-zakat-calculator'),
                 'send' => __('Email my calculation', 'ape-zakat-calculator'),
                 'saving' => __('Saving…', 'ape-zakat-calculator'),

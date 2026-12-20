@@ -552,12 +552,33 @@
 }
 
 .ape-zakat__remove {
-    border: 0;
-    background: transparent;
-    color: #9f1239;
-    font: inherit;
-    font-weight: 700;
+    flex: 0 0 var(--apezk-input-height, 48px);
+    width: var(--apezk-input-height, 48px);
+    height: var(--apezk-input-height, 48px);
+    min-height: var(--apezk-input-height, 48px);
+    padding: 0;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: var(--apezk-radius, 8px);
+    background: #fff;
+    color: var(--apezk-heading, #16324F);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+}
+
+.ape-zakat__remove:hover {
+    border-color: var(--apezk-primary, #F16043);
+    color: var(--apezk-primary, #F16043);
+}
+
+.ape-zakat__remove svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    stroke: currentColor;
+    fill: none;
 }
 
 .ape-zakat__hp {
@@ -572,6 +593,56 @@
     flex-direction: column;
     gap: 10px;
     margin-top: 16px;
+}
+
+.ape-zakat__save {
+    margin-top: 22px;
+}
+
+.ape-zakat__save-lead {
+    margin: 0 0 16px;
+    color: var(--apezk-text, #243044);
+}
+
+.ape-zakat__save input[type="email"] {
+    width: 100%;
+}
+
+.ape-zakat__consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 14px 0 18px;
+    color: var(--apezk-text, #243044);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+.ape-zakat__consent input {
+    margin-top: 2px;
+}
+
+.ape-zakat__save .ape-zakat__primary {
+    width: 100%;
+}
+
+.ape-zakat__skip {
+    display: block;
+    width: 100%;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--apezk-heading, #16324F);
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+}
+
+.ape-zakat__skip:hover {
+    color: var(--apezk-primary, #F16043);
 }
 
 .ape-zakat button:focus,
@@ -606,6 +677,10 @@
     .ape-zakat__ghost {
         width: 100%;
     }
+
+    .ape-zakat__remove {
+        align-self: flex-end;
+    }
 }
 
 @media print {
@@ -613,6 +688,7 @@
     .ape-zakat__add,
     .ape-zakat__edit,
     .ape-zakat__back,
+    .ape-zakat__remove,
     .ape-zakat__choice input {
         display: none;
     }

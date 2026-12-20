@@ -175,6 +175,12 @@
                 + '</button>';
         }
 
+        function removeButton(attrs) {
+            return '<button type="button" class="ape-zakat__remove" aria-label="' + esc(config.strings.remove) + '" ' + attrs + '>'
+                + '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5.5h10M8 5.5V4.2A1.2 1.2 0 0 1 9.2 3h1.6A1.2 1.2 0 0 1 12 4.2V5.5M7.2 8.2v6.2M10 8.2v6.2M12.8 8.2v6.2M6.2 5.5l.6 10.2A1.4 1.4 0 0 0 8.2 17h3.6a1.4 1.4 0 0 0 1.4-1.3l.6-10.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                + '</button>';
+        }
+
         function shell(current, sequence) {
             var title = stepTitle(current);
             var description = stepDescription(current);
@@ -202,6 +208,7 @@
             return '<div class="ape-zakat__card">' + progress
                 + '<div class="ape-zakat__body">' + body(current) + '</div>'
                 + '<div class="ape-zakat__summary" aria-live="polite"></div>'
+                + (current.type === 'done' && state.panel !== 'retrieved' ? doneSave() : '')
                 + '<p class="ape-zakat__error" role="alert"></p>'
                 + actions(current)
                 + '</div>';
@@ -281,7 +288,7 @@
                     return '<div class="ape-zakat__row"><label class="ape-zakat__field"><span>' + esc(config.strings.cryptoName)
                         + '</span><input type="text" data-crypto-name="' + index + '" value="' + esc(row.name) + '"></label>'
                         + moneyField(config.strings.amount, row.amount, 'data-crypto-amount="' + index + '"')
-                        + (index > 0 ? '<button type="button" class="ape-zakat__remove" data-remove-crypto="' + index + '">' + esc(config.strings.remove) + '</button>' : '')
+                        + (index > 0 ? removeButton('data-remove-crypto="' + index + '"') : '')
                         + '</div>';
                 }).join('') + '<button type="button" class="ape-zakat__add" data-add-crypto="1">' + esc(config.strings.addCrypto) + '</button>';
             }
@@ -316,7 +323,7 @@
                 return '<div class="ape-zakat__row-actions">'
                     + '<input type="text" placeholder="' + esc(config.strings.name) + '" data-custom-label="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.label || '') + '">'
                     + moneyWrap('<input type="text" inputmode="decimal" placeholder="' + esc(config.strings.amount) + '" data-custom-amount="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '" value="' + esc(row.amount || '') + '">')
-                    + '<button type="button" class="ape-zakat__remove" data-remove-custom="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '">' + esc(config.strings.remove) + '</button></div>';
+                    + removeButton('data-remove-custom="' + esc(group) + '" data-kind="' + kind + '" data-index="' + index + '"') + '</div>';
             }).join('');
             return html + '<button type="button" class="ape-zakat__add" data-add-custom="' + esc(group) + '" data-kind="' + kind + '">' + esc(config.strings.add) + '</button>';
         }
@@ -350,30 +357,34 @@
         }
 
         function doneBody() {
-            var hawl = '';
-            if (config.hawlEnabled) {
-                hawl = '<fieldset class="ape-zakat__field"><legend>' + esc(config.strings.hawlQuestion) + '</legend>'
-                    + '<label class="ape-zakat__choice"><input type="radio" name="hawl" value="yes"' + (state.hawlMet ? ' checked' : '') + '> <span>' + esc(config.strings.hawlYes) + '</span></label>'
-                    + '<label class="ape-zakat__choice"><input type="radio" name="hawl" value="no"' + (state.hawlMet ? '' : ' checked') + '> <span>' + esc(config.strings.hawlNo) + '</span></label></fieldset>';
-            }
-            var saveForm = '';
-            if (state.panel === 'save') {
-                saveForm = '<form class="ape-zakat__save" novalidate>'
-                    + (config.emailEnabled ? '<label class="ape-zakat__field"><span>' + esc(config.strings.email) + '</span><input type="email" name="email" required autocomplete="email"></label>' : '')
-                    + '<label class="ape-zakat__choice"><input type="checkbox" name="marketing"> <span>' + esc(config.strings.consent) + '</span></label>'
-                    + '<div class="ape-zakat__hp" aria-hidden="true"><label>Leave blank<input type="text" name="apezk_hp" tabindex="-1" autocomplete="off"></label></div>'
-                    + '<button type="submit" class="ape-zakat__primary">' + esc(config.emailEnabled ? config.strings.send : config.strings.save) + '</button></form>';
-            }
+            return '';
+        }
+
+        function doneSave() {
+            var html = '';
             if (state.panel === 'kept') {
-                saveForm = '<p class="ape-zakat__note">' + esc(config.strings.kept) + '</p>';
+                html = '<div class="ape-zakat__save"><p class="ape-zakat__note">' + esc(config.strings.kept) + '</p>';
+            } else if (config.saveEnabled) {
+                html = '<form class="ape-zakat__save" novalidate>'
+                    + (config.emailEnabled ? '<p class="ape-zakat__save-lead">' + esc(config.strings.saveLead) + '</p>'
+                        + '<input type="email" name="email" required autocomplete="email" placeholder="' + esc(config.strings.emailPlaceholder) + '" aria-label="' + esc(config.strings.email) + '">' : '')
+                    + '<label class="ape-zakat__consent"><input type="checkbox" name="marketing"><span>' + esc(config.strings.consent) + '</span></label>'
+                    + '<div class="ape-zakat__hp" aria-hidden="true"><label>Leave blank<input type="text" name="apezk_hp" tabindex="-1" autocomplete="off"></label></div>'
+                    + '<button type="submit" class="ape-zakat__primary">' + esc(config.strings.save) + '</button>'
+                    + '<button type="button" class="ape-zakat__skip" data-skip="1">' + esc(config.strings.skip) + '</button></form>';
+            } else {
+                return '';
             }
             if (state.message) {
-                saveForm += '<p class="ape-zakat__note">' + esc(state.message) + '</p>';
+                html += '<p class="ape-zakat__note">' + esc(state.message) + '</p>';
             }
             if (state.token) {
-                saveForm += '<p class="ape-zakat__note"><strong>' + esc(config.strings.code) + '</strong> ' + esc(state.token) + '</p>';
+                html += '<p class="ape-zakat__note"><strong>' + esc(config.strings.code) + '</strong> ' + esc(state.token) + '</p>';
             }
-            return hawl + saveForm;
+            if (state.panel === 'kept') {
+                html += '</div>';
+            }
+            return html;
         }
 
         function actions(current) {
@@ -381,15 +392,7 @@
                 return '';
             }
             if (current.type === 'done') {
-                if (state.panel === 'save' || state.panel === 'kept') {
-                    return '';
-                }
-                var buttons = '';
-                if (config.saveEnabled) {
-                    buttons += '<button type="button" class="ape-zakat__primary" data-open-save="1">' + esc(config.strings.save) + '</button>';
-                }
-                buttons += '<button type="button" class="ape-zakat__ghost" data-skip="1">' + esc(config.strings.skip) + '</button>';
-                return '<div class="ape-zakat__stack">' + buttons + '</div>';
+                return '';
             }
             return '<div class="ape-zakat__actions"><button type="button" class="ape-zakat__next">' + esc(config.strings.next) + '</button></div>';
         }
@@ -603,11 +606,14 @@
             }
             Array.prototype.forEach.call(app.querySelectorAll('.ape-zakat__back'), function (back) {
                 back.addEventListener('click', function () {
-                    if (state.panel === 'save' || state.panel === 'kept') {
+                    if (current.type === 'done' || state.panel === 'save' || state.panel === 'kept') {
                         state.panel = 'wizard';
                         state.message = '';
                         state.token = '';
                         state.savedSummary = null;
+                        if (current.type === 'done') {
+                            state.step -= 1;
+                        }
                         render();
                         return;
                     }
@@ -776,12 +782,6 @@
                 input.addEventListener('input', function () {
                     customList(input.getAttribute('data-custom-amount'), input.getAttribute('data-kind'))[parseInt(input.getAttribute('data-index'), 10)].amount = input.value;
                     mark(input);
-                    paintSummary();
-                });
-            });
-            Array.prototype.forEach.call(app.querySelectorAll('input[name="hawl"]'), function (input) {
-                input.addEventListener('change', function () {
-                    state.hawlMet = input.value === 'yes';
                     paintSummary();
                 });
             });
@@ -997,8 +997,8 @@
                 debts: data.debts,
                 nisab: config.nisabMinor,
                 rateHundredths: config.rateHundredths,
-                hawlRequired: config.hawlEnabled,
-                hawlMet: state.hawlMet
+                hawlRequired: false,
+                hawlMet: true
             });
         }
 
@@ -1094,7 +1094,7 @@
                 marketing_consent: !!(form.marketing && form.marketing.checked),
                 company: form.elements.apezk_hp ? form.elements.apezk_hp.value : '',
                 page_url: config.pageUrl,
-                hawl_met: state.hawlMet,
+                hawl_met: true,
                 lines: data.lines.map(wireLine),
                 debts: data.debts.map(wireDebt)
             };
@@ -1110,7 +1110,7 @@
                 button.disabled = false;
                 if (!result.ok) {
                     error.textContent = (result.body && result.body.message) || config.strings.invalid;
-                    button.textContent = config.emailEnabled ? config.strings.send : config.strings.save;
+                    button.textContent = config.strings.save;
                     return;
                 }
                 state.message = result.body.message || '';
@@ -1122,7 +1122,7 @@
                 render();
             }).catch(function () {
                 button.disabled = false;
-                button.textContent = config.emailEnabled ? config.strings.send : config.strings.save;
+                button.textContent = config.strings.save;
                 error.textContent = config.strings.invalid;
             });
         }

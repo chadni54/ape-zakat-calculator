@@ -281,10 +281,6 @@ if ($embedUrl !== '') {
                             <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
                             <div class="apezk-control"><input name="assets[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $asset['title']); ?>"></div>
                         </div>
-                        <div class="apezk-row is-top">
-                            <label class="apezk-label"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
-                            <div class="apezk-control"><textarea rows="3" name="assets[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $asset['description']); ?></textarea></div>
-                        </div>
                         <div class="apezk-row"><?php apezk_check('assets[' . $key . '][allow_custom]', !empty($asset['allow_custom']), __('Visitors can add their own rows. Those rows are counted in full.', 'ape-zakat-calculator')); ?></div>
                         <?php if ($key === 'business') : ?>
                             <div class="apezk-row">
@@ -307,7 +303,7 @@ if ($embedUrl !== '') {
         <?php if ($tab === 'liabilities') : ?>
             <div class="apezk-section">
                 <h2 class="apezk-section-title"><?php echo esc_html__('Liabilities', 'ape-zakat-calculator'); ?></h2>
-                <p class="apezk-help"><?php echo esc_html__('Mortgage and personal-loan descriptions should tell visitors to enter only the next 12 lunar months, not the full balance. The calculator deducts the amount they enter when the category is deductible. It does not split a balance itself.', 'ape-zakat-calculator'); ?></p>
+                <p class="apezk-help"><?php echo esc_html__('The calculator deducts the amount entered when the category is deductible. It does not split a balance itself.', 'ape-zakat-calculator'); ?></p>
                 <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
                     <div class="apezk-category">
                         <h3><?php echo esc_html((string) $debt['title']); ?></h3>
@@ -319,10 +315,6 @@ if ($embedUrl !== '') {
                         <div class="apezk-row" style="margin-top: 24px;">
                             <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
                             <div class="apezk-control"><input name="liabilities[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $debt['title']); ?>"></div>
-                        </div>
-                        <div class="apezk-row is-top">
-                            <label class="apezk-label"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
-                            <div class="apezk-control"><textarea rows="3" name="liabilities[<?php echo esc_attr($key); ?>][description]"><?php echo esc_textarea((string) $debt['description']); ?></textarea></div>
                         </div>
                         <?php apezk_extras('liabilities[' . $key . '][extra]', $debt['extra'] ?? [], __('Deductible', 'ape-zakat-calculator')); ?>
                     </div>

@@ -229,7 +229,9 @@ class SettingsSanitizer
             $row = [
                 'enabled' => self::bool($posted['enabled'] ?? false),
                 'title' => self::text($posted['title'] ?? '', (string) ($current['title'] ?? $key), 80),
-                'description' => self::textarea($posted['description'] ?? '', 600),
+                'description' => array_key_exists('description', $posted)
+                    ? self::textarea($posted['description'] ?? '', 600)
+                    : (string) ($current['description'] ?? ''),
                 'allow_custom' => self::bool($posted['allow_custom'] ?? false),
                 'extra' => self::extraFields($posted['extra'] ?? []),
             ];

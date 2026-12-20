@@ -3,7 +3,7 @@
     max-width: var(--apezk-width, 720px);
     margin: 24px auto;
     padding: 20px 16px 28px;
-    background: var(--apezk-page, #F4F6F8);
+    background: transparent;
     color: var(--apezk-text, #243044);
     font-family: var(--apezk-font, "Open Sans", sans-serif);
     font-size: var(--apezk-font-size, 16px);
@@ -110,7 +110,7 @@
 .ape-zakat__choice {
     display: flex;
     gap: 12px;
-    align-items: flex-start;
+    align-items: center;
     margin: 0 0 10px;
     padding: 14px;
     border: 1px solid var(--apezk-border, #D9DEE7);
@@ -121,46 +121,136 @@
 
 .ape-zakat__choice.is-selected {
     border-color: var(--apezk-primary, #F16043);
-    box-shadow: inset 0 0 0 1px var(--apezk-primary, #F16043);
 }
 
-.ape-zakat__choice strong,
-.ape-zakat__choice small {
+.ape-zakat__choice strong {
     display: block;
 }
 
-.ape-zakat__choice small {
-    margin-top: 4px;
-    color: #526072;
-    font-size: 0.9rem;
+.ape-zakat input[type="checkbox"],
+.ape-zakat input[type="radio"] {
+    appearance: none;
+    -webkit-appearance: none;
+    accent-color: var(--apezk-primary, #F16043);
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex: 0 0 auto;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    background: #fff;
+    color: #fff;
+    cursor: pointer;
+    display: inline-grid;
+    place-content: center;
+}
+
+.ape-zakat input[type="checkbox"] {
+    border-radius: 4px;
+}
+
+.ape-zakat input[type="radio"] {
+    border-radius: 50%;
+}
+
+.ape-zakat input[type="checkbox"]::before,
+.ape-zakat input[type="radio"]::before {
+    content: "";
+    transform: scale(0);
+}
+
+.ape-zakat input[type="checkbox"]::before {
+    width: 10px;
+    height: 10px;
+    background: #fff;
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.ape-zakat input[type="radio"]::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.ape-zakat input[type="checkbox"]:checked,
+.ape-zakat input[type="radio"]:checked {
+    background: var(--apezk-primary, #F16043);
+    border-color: var(--apezk-primary, #F16043);
+}
+
+.ape-zakat input[type="checkbox"]:checked::before,
+.ape-zakat input[type="radio"]:checked::before {
+    transform: scale(1);
 }
 
 .ape-zakat__field,
 .ape-zakat__metal,
 .ape-zakat__row {
+    display: block;
     margin: 0 0 16px;
 }
 
-.ape-zakat__money {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+.ape-zakat fieldset {
+    min-inline-size: 0;
+    padding: 12px 16px 16px;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: 8px;
 }
 
-.ape-zakat__money input[type="text"] {
+.ape-zakat .ape-zakat__money {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: var(--apezk-input-height, 48px);
+    overflow: hidden;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.ape-zakat .ape-zakat__money:focus-within {
+    border-color: var(--apezk-primary, #F16043);
+    box-shadow: none;
+}
+
+.ape-zakat .ape-zakat__money:has(input.is-invalid) {
+    border-color: #9f1239;
+    box-shadow: none;
+}
+
+.ape-zakat .ape-zakat__money input[type="text"] {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
+    height: auto;
+    min-height: calc(var(--apezk-input-height, 48px) - 2px);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
 }
 
-.ape-zakat__symbol {
+.ape-zakat .ape-zakat__symbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 auto;
-    font-weight: 700;
+    min-width: 44px;
+    padding: 0 12px;
+    border-right: 1px solid var(--apezk-border, #D9DEE7);
+    background: var(--apezk-page, #F4F6F8);
     color: var(--apezk-heading, #16324F);
+    font-weight: 700;
+}
+
+.ape-zakat .ape-zakat__money.is-after .ape-zakat__symbol {
+    order: 2;
+    border-right: 0;
+    border-left: 1px solid var(--apezk-border, #D9DEE7);
 }
 
 .ape-zakat__row-actions .ape-zakat__money {
-    flex: 1;
+    flex: 1 1 140px;
 }
 
 .ape-zakat__field > span:first-child,
@@ -185,8 +275,124 @@
     font: inherit;
 }
 
+.ape-zakat select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='none' stroke='%23526072' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M3 5.2 7 9l4-3.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 14px 14px;
+}
+
+.ape-zakat input[type="text"]:focus,
+.ape-zakat input[type="email"]:focus,
+.ape-zakat select:focus {
+    border-color: var(--apezk-primary, #F16043);
+}
+
+.ape-zakat__select {
+    position: relative;
+}
+
+.ape-zakat__select.is-open {
+    z-index: 40;
+}
+
+.ape-zakat__select-native {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.ape-zakat__select-button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: var(--apezk-input-height, 48px);
+    margin: 0;
+    padding: 0 40px 0 14px;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: 8px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='none' stroke='%23526072' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M3 5.2 7 9l4-3.8'/%3E%3C/svg%3E") right 14px center / 14px 14px no-repeat;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ape-zakat__select-button:hover,
+.ape-zakat__select-button:focus,
+.ape-zakat__select.is-open .ape-zakat__select-button {
+    border-color: var(--apezk-primary, #F16043);
+}
+
+.ape-zakat__select-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ape-zakat__select-menu {
+    position: fixed;
+    z-index: 100000;
+    max-height: 320px;
+    overflow: hidden auto;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--apezk-text, #243044);
+    font-family: var(--apezk-font, Roboto, sans-serif);
+    box-shadow: 0 8px 20px rgba(22, 50, 79, 0.08);
+}
+
+.ape-zakat__select-option {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.ape-zakat__select-option:first-child {
+    border-radius: 7px 7px 0 0;
+}
+
+.ape-zakat__select-option:last-child {
+    border-radius: 0 0 7px 7px;
+}
+
+.ape-zakat__select-option:hover,
+.ape-zakat__select-option:focus {
+    background: #F4F6F8;
+    color: var(--apezk-heading, #16324F);
+}
+
+.ape-zakat__select-option.is-selected,
+.ape-zakat__select-option.is-selected:hover,
+.ape-zakat__select-option.is-selected:focus {
+    background: #fff4ec;
+    color: var(--apezk-heading, #16324F);
+}
+
 .ape-zakat input.is-invalid {
     border-color: #9f1239;
+}
+
+.ape-zakat .ape-zakat__money input.is-invalid {
+    border-color: transparent;
 }
 
 .ape-zakat__switch {
@@ -318,7 +524,7 @@
 }
 
 .ape-zakat__add {
-    padding: 0 14px;
+    padding: 0 16px;
     margin-bottom: 8px;
 }
 
@@ -326,10 +532,12 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    margin: 0 0 10px;
 }
 
 .ape-zakat__row-actions input {
-    flex: 1;
+    flex: 1 1 140px;
+    min-width: 0;
 }
 
 .ape-zakat__remove {
@@ -355,11 +563,17 @@
     margin-top: 16px;
 }
 
-.ape-zakat button:focus-visible,
-.ape-zakat input:focus-visible,
-.ape-zakat select:focus-visible {
-    outline: 2px solid var(--apezk-primary, #F16043);
-    outline-offset: 2px;
+.ape-zakat button:focus,
+.ape-zakat input:focus,
+.ape-zakat select:focus,
+.ape-zakat textarea:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.ape-zakat .ape-zakat__money input:focus {
+    border: 0;
+    outline: none;
 }
 
 @media (max-width: 600px) {

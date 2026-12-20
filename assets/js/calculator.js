@@ -43,6 +43,26 @@
 
         render();
 
+        document.addEventListener('click', function (event) {
+            var menu = event.target.closest('.ape-zakat__select-menu');
+            if (menu) {
+                return;
+            }
+            if (!app.contains(event.target)) {
+                closeOtherMenus(null);
+                return;
+            }
+            var open = event.target.closest('.ape-zakat__select');
+            closeOtherMenus(open);
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeOtherMenus(null);
+            }
+        });
+        window.addEventListener('resize', placeOpenMenus);
+        window.addEventListener('scroll', placeOpenMenus, true);
+
         function blankState(current) {
             var values = { debts: { custom: [] } };
             current.assets.forEach(function (asset) {
@@ -108,9 +128,11 @@
             if (state.step < 0) {
                 state.step = 0;
             }
+            closeOtherMenus(null);
             var current = sequence[state.step];
             app.innerHTML = shell(current, sequence);
             bind(current);
+            enhanceSelects();
             paintSummary();
         }
 
@@ -140,10 +162,6 @@
             }
             if (current.type === 'owe') {
                 return config.strings.oweHelp;
-            }
-            if (current.type === 'asset') {
-                var asset = find(config.assets, current.key);
-                return asset ? (asset.description || '') : '';
             }
             return '';
         }
@@ -211,7 +229,7 @@
                 var on = selected.indexOf(item.key) !== -1;
                 return '<label class="ape-zakat__choice' + (on ? ' is-selected' : '') + '"><input type="checkbox" name="'
                     + name + '" value="' + esc(item.key) + '"' + (on ? ' checked' : '') + '><span><strong>'
-                    + esc(item.title) + '</strong><small>' + esc(item.description || '') + '</small></span></label>';
+                    + esc(item.title) + '</strong></span></label>';
             }).join('');
         }
 
@@ -312,7 +330,7 @@
                 if (debt.allowCustom) {
                     allowCustom = true;
                 }
-                html += '<h3>' + esc(debt.title) + '</h3><p class="ape-zakat__help">' + esc(debt.description || '') + '</p>';
+                html += '<h3>' + esc(debt.title) + '</h3>';
                 if (!debt.deductible) {
                     html += '<p class="ape-zakat__note">' + esc(config.strings.notDeducted) + '</p>';
                 }
@@ -371,6 +389,187 @@
                 return '<div class="ape-zakat__stack">' + buttons + '</div>';
             }
             return '<div class="ape-zakat__actions"><button type="button" class="ape-zakat__next">' + esc(config.strings.next) + '</button></div>';
+        }
+
+        function enhanceSelects() {
+            Array.prototype.forEach.call(app.querySelectorAll('select'), enhanceSelect);
+        }
+
+        function enhanceSelect(select) {
+            if (select.dataset.enhanced === '1') {
+                return;
+            }
+            select.dataset.enhanced = '1';
+            select.classList.add('ape-zakat__select-native');
+            select.tabIndex = -1;
+
+            var wrap = document.createElement('div');
+            wrap.className = 'ape-zakat__select';
+            select.parentNode.insertBefore(wrap, select);
+            wrap.appendChild(select);
+
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'ape-zakat__select-button';
+            button.setAttribute('aria-haspopup', 'listbox');
+            button.setAttribute('aria-expanded', 'false');
+
+            var value = document.createElement('span');
+            value.className = 'ape-zakat__select-value';
+            button.appendChild(value);
+
+            var menu = document.createElement('div');
+            menu.className = 'ape-zakat__select-menu';
+            menu.hidden = true;
+            menu.setAttribute('role', 'listbox');
+
+            wrap.appendChild(button);
+            wrap.appendChild(menu);
+            wrap._apezkMenu = menu;
+            wrap._apezkPlace = placeMenu;
+
+            function currentLabel() {
+                var option = select.options[select.selectedIndex];
+                return option ? option.text : '';
+            }
+
+            function syncMenuTheme() {
+                var style = window.getComputedStyle(root);
+                ['--apezk-primary', '--apezk-border', '--apezk-heading', '--apezk-text', '--apezk-font'].forEach(function (name) {
+                    var value = style.getPropertyValue(name);
+                    if (value) {
+                        menu.style.setProperty(name, value.trim());
+                    }
+                });
+                menu.style.fontFamily = style.fontFamily;
+                menu.style.fontSize = style.fontSize;
+                menu.style.color = style.color;
+            }
+
+            function placeMenu() {
+                var rect = button.getBoundingClientRect();
+                var menuHeight = Math.min(menu.scrollHeight || 320, 320);
+                var spaceBelow = window.innerHeight - rect.bottom;
+                var openUp = spaceBelow < menuHeight + 8 && rect.top > spaceBelow;
+                menu.style.width = rect.width + 'px';
+                menu.style.left = rect.left + 'px';
+                if (openUp) {
+                    menu.style.top = 'auto';
+                    menu.style.bottom = (window.innerHeight - rect.top + 4) + 'px';
+                } else {
+                    menu.style.bottom = 'auto';
+                    menu.style.top = (rect.bottom + 4) + 'px';
+                }
+            }
+
+            function renderOptions() {
+                menu.innerHTML = '';
+                Array.prototype.forEach.call(select.options, function (option) {
+                    var item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'ape-zakat__select-option' + (option.selected ? ' is-selected' : '');
+                    item.setAttribute('role', 'option');
+                    item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+                    item.textContent = option.text;
+                    item.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        select.value = option.value;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        value.textContent = option.text;
+                        closeMenu();
+                        button.focus();
+                    });
+                    menu.appendChild(item);
+                });
+            }
+
+            function openMenu() {
+                closeOtherMenus(wrap);
+                renderOptions();
+                menu.hidden = false;
+                button.setAttribute('aria-expanded', 'true');
+                wrap.classList.add('is-open');
+                document.body.appendChild(menu);
+                syncMenuTheme();
+                placeMenu();
+                var selected = menu.querySelector('.is-selected');
+                if (selected) {
+                    selected.scrollIntoView({ block: 'nearest' });
+                }
+            }
+
+            function closeMenu() {
+                menu.hidden = true;
+                button.setAttribute('aria-expanded', 'false');
+                wrap.classList.remove('is-open');
+                if (menu.parentNode !== wrap) {
+                    wrap.appendChild(menu);
+                }
+            }
+
+            value.textContent = currentLabel();
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                if (menu.hidden) {
+                    openMenu();
+                } else {
+                    closeMenu();
+                }
+            });
+            button.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeMenu();
+                }
+                if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openMenu();
+                }
+            });
+            menu.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeMenu();
+                    button.focus();
+                }
+            });
+        }
+
+        function placeOpenMenus() {
+            Array.prototype.forEach.call(app.querySelectorAll('.ape-zakat__select.is-open'), function (wrap) {
+                if (typeof wrap._apezkPlace === 'function') {
+                    wrap._apezkPlace();
+                }
+            });
+        }
+
+        function closeOtherMenus(except) {
+            Array.prototype.forEach.call(app.querySelectorAll('.ape-zakat__select.is-open'), function (wrap) {
+                if (wrap === except) {
+                    return;
+                }
+                var button = wrap.querySelector('.ape-zakat__select-button');
+                var menu = wrap._apezkMenu || wrap.querySelector('.ape-zakat__select-menu');
+                wrap.classList.remove('is-open');
+                if (button) {
+                    button.setAttribute('aria-expanded', 'false');
+                }
+                if (menu) {
+                    menu.hidden = true;
+                    if (menu.parentNode !== wrap) {
+                        wrap.appendChild(menu);
+                    }
+                }
+            });
+            Array.prototype.forEach.call(app.querySelectorAll('.ape-zakat__select'), function (wrap) {
+                var menu = wrap._apezkMenu;
+                if (!menu || (except && menu === except._apezkMenu)) {
+                    return;
+                }
+                if (menu.parentNode === document.body) {
+                    menu.hidden = true;
+                    wrap.appendChild(menu);
+                }
+            });
         }
 
         function bind(current) {

@@ -31,6 +31,43 @@
         main.appendChild(frame);
     }
 
+    function scopeName(node) {
+        if (!node || !node.attributes) {
+            return '';
+        }
+        for (var i = 0; i < node.attributes.length; i++) {
+            if (node.attributes[i].name.indexOf('data-v-') === 0) {
+                return node.attributes[i].name;
+            }
+        }
+        return '';
+    }
+
+    function showShortcode() {
+        var box = document.querySelector('.apedo-shortcode-container');
+        if (!box || box.querySelector('.apezk-shortcode-section')) {
+            return;
+        }
+
+        var scope = scopeName(box.querySelector('.apedo-shortcode-section'));
+        var section = document.createElement('div');
+        section.className = 'apedo-shortcode-section apezk-shortcode-section';
+        section.innerHTML = '<h3 class="apedo-shortcode-title">Zakat Calculator Shortcode</h3>'
+            + '<div class="apedo-shortcode-content">'
+            + '<div class="apedo-shortcode-code"><code class="apedo-code-text">[ape_zakat_calculator]</code></div>'
+            + '<p class="apedo-shortcode-description">Insert this shortcode on any page or post to display the zakat calculator. Simply copy and paste it into the content editor.</p>'
+            + '</div>';
+
+        if (scope) {
+            section.setAttribute(scope, '');
+            section.querySelectorAll('*').forEach(function (node) {
+                node.setAttribute(scope, '');
+            });
+        }
+
+        box.appendChild(section);
+    }
+
     function sync() {
         var main = content();
         markLink();
@@ -42,6 +79,7 @@
         if (showing()) {
             ensure(main);
         }
+        showShortcode();
     }
 
     document.addEventListener('click', function (event) {

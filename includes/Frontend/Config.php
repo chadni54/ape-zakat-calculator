@@ -74,8 +74,8 @@ class Config
             'showProgress' => !empty($general['show_progress']),
             'showBack' => !empty($general['show_back']),
             'hawlEnabled' => !empty($calculation['hawl_enabled']),
-            'title' => (string) $general['title'],
-            'description' => (string) $general['description'],
+            'title' => (string) Settings::defaults()['general']['title'],
+            'description' => (string) Settings::defaults()['general']['description'],
             'fontFamily' => $font,
             'currency' => [
                 'code' => $currency,

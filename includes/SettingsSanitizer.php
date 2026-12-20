@@ -119,8 +119,8 @@ class SettingsSanitizer
 
         return [
             'enabled' => self::bool($input['enabled'] ?? false),
-            'title' => self::text($input['title'] ?? '', (string) $existing['title'], 120),
-            'description' => self::textarea($input['description'] ?? '', 500),
+            'title' => (string) $existing['title'],
+            'description' => (string) $existing['description'],
             'currency' => $currency,
             'currency_symbol' => $symbol,
             'currency_position' => $position,

@@ -122,14 +122,6 @@ if ($embedUrl !== '') {
                     <span class="apezk-label"><?php echo esc_html__('Calculator', 'ape-zakat-calculator'); ?></span>
                     <div class="apezk-control"><?php apezk_check('general[enabled]', $settings['general']['enabled'], __('Enable the calculator', 'ape-zakat-calculator')); ?></div>
                 </div>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-title"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><input id="apezk-title" name="general[title]" value="<?php echo esc_attr($settings['general']['title']); ?>"></div>
-                </div>
-                <div class="apezk-row is-top">
-                    <label class="apezk-label" for="apezk-description"><?php echo esc_html__('Description', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><textarea rows="3" id="apezk-description" name="general[description]"><?php echo esc_textarea($settings['general']['description']); ?></textarea></div>
-                </div>
                 <?php if (is_array($donationCurrency ?? null)) : ?>
                     <div class="apezk-row">
                         <label class="apezk-label" for="apezk-currency"><?php echo esc_html__('Currency', 'ape-zakat-calculator'); ?></label>
@@ -208,7 +200,7 @@ if ($embedUrl !== '') {
                 <h2 class="apezk-section-title"><?php echo esc_html__('Shortcode', 'ape-zakat-calculator'); ?></h2>
                 <div class="apezk-row">
                     <span class="apezk-label"><?php echo esc_html__('Place on a page', 'ape-zakat-calculator'); ?></span>
-                    <div class="apezk-control"><input readonly value="[ape_zakat_calculator]"></div>
+                    <div class="apezk-control"><code class="apezk-shortcode">[ape_zakat_calculator]</code></div>
                 </div>
             </div>
         <?php endif; ?>

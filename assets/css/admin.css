@@ -230,6 +230,7 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     font-family: "Open Sans", sans-serif;
     font-size: 14px;
     box-shadow: none !important;
+    box-sizing: border-box;
 }
 
 .apezk-control select {
@@ -307,11 +308,14 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     background: #fff;
     box-shadow: 0 10px 28px rgba(13, 13, 18, 0.14);
     box-sizing: border-box;
+    font-family: "Open Sans", sans-serif;
 }
 
 .apezk-select-search {
+    flex: 0 0 40px;
     width: 100%;
     height: 40px;
+    min-height: 40px;
     margin: 0;
     padding: 0 12px;
     border: 0;
@@ -321,7 +325,9 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     color: #303133;
     font-family: "Open Sans", sans-serif;
     font-size: 13px;
+    line-height: 40px;
     box-shadow: none;
+    box-sizing: border-box;
 }
 
 .apezk-select-search:focus {
@@ -338,6 +344,7 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
 }
 
 .apezk-select-list {
+    flex: 1 1 auto;
     overflow: auto;
     min-height: 0;
 }
@@ -406,25 +413,44 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     background: #f8f9fc;
 }
 
+.apezk-shortcode {
+    display: inline-block;
+    padding: 6px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    background: #f3f4f6;
+    color: #374151;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 13px;
+    line-height: 1.4;
+}
+
 .apezk-suffix {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     max-width: 220px;
 }
 
-.apezk-suffix input {
+.apezk-control .apezk-suffix input:not([type="checkbox"]):not([type="hidden"]) {
+    box-sizing: border-box;
     width: 1%;
     flex: 1 1 auto;
+    max-width: none;
+    height: 44px;
+    min-height: 44px;
     margin: 0 !important;
-    border-radius: 10px 0 0 10px !important;
+    padding: 0 12px;
     border-right: 0 !important;
+    border-radius: 10px 0 0 10px !important;
 }
 
 .apezk-suffix span {
     display: flex;
     align-items: center;
+    box-sizing: border-box;
     height: 44px;
-    padding: 0 14px;
+    min-height: 44px;
+    padding: 0 12px;
     border: 1px solid #e8eaf1;
     border-radius: 0 10px 10px 0;
     background: #f8f9fc;

@@ -114,15 +114,67 @@
             paintSummary();
         }
 
+        function stepTitle(current) {
+            if (state.panel === 'retrieved') {
+                return config.strings.doneTitle;
+            }
+            if (current.type === 'own') {
+                return config.title || config.strings.own;
+            }
+            if (current.type === 'owe' || current.type === 'debts') {
+                return config.strings.owe;
+            }
+            if (current.type === 'asset') {
+                var asset = find(config.assets, current.key);
+                return asset ? asset.title : '';
+            }
+            return config.strings.doneTitle;
+        }
+
+        function stepDescription(current) {
+            if (state.panel === 'retrieved' || current.type === 'done') {
+                return config.strings.doneText;
+            }
+            if (current.type === 'own') {
+                return config.description || '';
+            }
+            if (current.type === 'owe') {
+                return config.strings.oweHelp;
+            }
+            if (current.type === 'asset') {
+                var asset = find(config.assets, current.key);
+                return asset ? (asset.description || '') : '';
+            }
+            return '';
+        }
+
+        function backIcon() {
+            if (!config.showBack || state.step < 1 || state.panel === 'retrieved') {
+                return '';
+            }
+            return '<button type="button" class="ape-zakat__back ape-zakat__back-icon" aria-label="' + esc(config.strings.back) + '">'
+                + '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                + '</button>';
+        }
+
         function shell(current, sequence) {
-            var progress = '';
+            var title = stepTitle(current);
+            var description = stepDescription(current);
+            var count = '';
+            var bar = '';
             if (config.showProgress) {
                 var width = Math.round(((state.step + 1) / sequence.length) * 100);
-                progress = '<div class="ape-zakat__progress"><p class="ape-zakat__count">'
+                count = '<p class="ape-zakat__count">'
                     + esc(config.strings.step.replace('%1$s', String(state.step + 1)).replace('%2$s', String(sequence.length)))
-                    + '</p><div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
-                    + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div></div>';
+                    + '</p>';
+                bar = '<div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
+                    + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div>';
             }
+            var progress = '<div class="ape-zakat__progress"><div class="ape-zakat__heading">' + backIcon()
+                + '<div class="ape-zakat__heading-text">'
+                + (title ? '<h2 class="ape-zakat__step-title">' + esc(title) + '</h2>' : '')
+                + (description ? '<p class="ape-zakat__step-desc">' + esc(description) + '</p>' : '')
+                + '</div></div>' + count + bar + '</div>';
 
             return '<div class="ape-zakat__card">' + progress
                 + '<div class="ape-zakat__body">' + body(current) + '</div>'
@@ -134,18 +186,15 @@
 
         function body(current) {
             if (state.panel === 'retrieved') {
-                return '<h2>' + esc(config.strings.doneTitle) + '</h2><p class="ape-zakat__lead">' + esc(config.strings.doneText) + '</p>';
+                return '';
             }
             if (current.type === 'own') {
-                return '<h2>' + esc(config.title || config.strings.own) + '</h2>'
-                    + '<p class="ape-zakat__lead">' + esc(config.description || '') + '</p>'
-                    + '<h3>' + esc(config.strings.own) + '</h3>'
+                return '<h3>' + esc(config.strings.own) + '</h3>'
                     + '<p class="ape-zakat__help">' + esc(config.strings.ownHelp) + '</p>'
                     + choices(config.assets, state.selectedAssets, 'own');
             }
             if (current.type === 'owe') {
-                return '<h2>' + esc(config.strings.owe) + '</h2><p class="ape-zakat__help">' + esc(config.strings.oweHelp) + '</p>'
-                    + choices(config.debts, state.selectedDebts, 'owe');
+                return choices(config.debts, state.selectedDebts, 'owe');
             }
             if (current.type === 'asset') {
                 var asset = find(config.assets, current.key);
@@ -168,8 +217,7 @@
 
         function assetBody(asset) {
             var values = state.values[asset.key];
-            return '<h2>' + esc(asset.title) + '</h2><p class="ape-zakat__help">' + esc(asset.description || '') + '</p>'
-                + asset.fields.map(function (field) {
+            return asset.fields.map(function (field) {
                     return fieldHtml(asset.key, field, values);
                 }).join('');
         }
@@ -254,7 +302,7 @@
 
         function debtBody() {
             var selected = ordered(state.selectedDebts, config.debts);
-            var html = '<h2>' + esc(config.strings.owe) + '</h2>';
+            var html = '';
             var allowCustom = false;
             selected.forEach(function (key) {
                 var debt = find(config.debts, key);
@@ -304,29 +352,25 @@
             if (state.token) {
                 saveForm += '<p class="ape-zakat__note"><strong>' + esc(config.strings.code) + '</strong> ' + esc(state.token) + '</p>';
             }
-            return '<h2>' + esc(config.strings.doneTitle) + '</h2><p class="ape-zakat__lead">' + esc(config.strings.doneText) + '</p>'
-                + hawl + saveForm;
+            return hawl + saveForm;
         }
 
         function actions(current) {
-            var back = config.showBack && state.step > 0 && state.panel !== 'retrieved'
-                ? '<button type="button" class="ape-zakat__back">' + esc(config.strings.back) + '</button>'
-                : '';
             if (state.panel === 'retrieved') {
                 return '';
             }
             if (current.type === 'done') {
                 if (state.panel === 'save' || state.panel === 'kept') {
-                    return back ? '<div class="ape-zakat__actions">' + back + '</div>' : '';
+                    return '';
                 }
                 var buttons = '';
                 if (config.saveEnabled) {
                     buttons += '<button type="button" class="ape-zakat__primary" data-open-save="1">' + esc(config.strings.save) + '</button>';
                 }
                 buttons += '<button type="button" class="ape-zakat__ghost" data-skip="1">' + esc(config.strings.skip) + '</button>';
-                return '<div class="ape-zakat__stack">' + back + buttons + '</div>';
+                return '<div class="ape-zakat__stack">' + buttons + '</div>';
             }
-            return '<div class="ape-zakat__actions">' + back + '<button type="button" class="ape-zakat__next">' + esc(config.strings.next) + '</button></div>';
+            return '<div class="ape-zakat__actions"><button type="button" class="ape-zakat__next">' + esc(config.strings.next) + '</button></div>';
         }
 
         function bind(current) {
@@ -355,8 +399,7 @@
                     render();
                 });
             }
-            var back = app.querySelector('.ape-zakat__back');
-            if (back) {
+            Array.prototype.forEach.call(app.querySelectorAll('.ape-zakat__back'), function (back) {
                 back.addEventListener('click', function () {
                     if (state.panel === 'save' || state.panel === 'kept') {
                         state.panel = 'wizard';
@@ -370,7 +413,7 @@
                     state.panel = 'wizard';
                     render();
                 });
-            }
+            });
 
             bindInputs();
 

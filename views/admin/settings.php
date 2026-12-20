@@ -71,9 +71,9 @@ if ($embedUrl !== '') {
         </header>
 
         <?php if (!empty($notice['errors']) && is_array($notice['errors'])) : ?>
-            <div class="apezk-notice is-error" role="alert"><p><?php echo esc_html(implode(' ', $notice['errors'])); ?></p></div>
+            <div class="apezk-notice is-error" role="alert" data-apezk-toast="error"><?php echo esc_html(implode(' ', $notice['errors'])); ?></div>
         <?php elseif (!empty($notice['updated'])) : ?>
-            <div class="apezk-notice is-success" role="status"><p><?php echo esc_html__('Settings saved.', 'ape-zakat-calculator'); ?></p></div>
+            <div class="apezk-notice is-success" role="status" data-apezk-toast="success"><?php echo esc_html__('Settings saved.', 'ape-zakat-calculator'); ?></div>
         <?php endif; ?>
 
         <div class="apezk-panel">

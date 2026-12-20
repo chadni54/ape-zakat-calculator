@@ -1,4 +1,5 @@
 jQuery(function ($) {
+    showSavedNotice();
     document.querySelectorAll('.apezk-control select').forEach(enhanceSelect);
 
     var cancel = document.getElementById('apezk-cancel');
@@ -12,6 +13,69 @@ jQuery(function ($) {
         });
     }
 });
+
+function showSavedNotice() {
+    var notice = document.querySelector('[data-apezk-toast]');
+    if (!notice) {
+        return;
+    }
+
+    var kind = notice.getAttribute('data-apezk-toast') === 'error' ? 'error' : 'success';
+    var message = (notice.textContent || '').trim();
+    if (!message) {
+        return;
+    }
+
+    if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+            type: 'apezk-notice',
+            kind: kind,
+            message: message
+        }, window.location.origin);
+        return;
+    }
+
+    showToast(kind, message);
+}
+
+function showToast(kind, message) {
+    var existing = document.querySelector('.apezk-toast');
+    if (existing) {
+        existing.remove();
+    }
+
+    var toast = document.createElement('div');
+    toast.className = 'apezk-toast' + (kind === 'error' ? ' is-error' : '');
+    toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+
+    var icon = document.createElement('span');
+    icon.className = 'apezk-toast-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = kind === 'error'
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="currentColor" d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896m0 393.664L407.936 353.6a38.4 38.4 0 1 0-54.336 54.336L457.664 512 353.6 616.064a38.4 38.4 0 1 0 54.336 54.336L512 566.336 616.064 670.4a38.4 38.4 0 1 0 54.336-54.336L566.336 512 670.4 407.936a38.4 38.4 0 1 0-54.336-54.336z"></path></svg>'
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="currentColor" d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896m-55.808 536.384-99.52-99.584a38.4 38.4 0 1 0-54.336 54.336l126.72 126.72a38.27 38.27 0 0 0 54.336 0l262.4-262.464a38.4 38.4 0 1 0-54.272-54.336z"></path></svg>';
+
+    var text = document.createElement('p');
+    text.textContent = message;
+
+    toast.appendChild(icon);
+    toast.appendChild(text);
+    document.body.appendChild(toast);
+
+    window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+            toast.classList.add('is-visible');
+        });
+    });
+
+    window.setTimeout(function () {
+        toast.classList.remove('is-visible');
+        toast.classList.add('is-leaving');
+        window.setTimeout(function () {
+            toast.remove();
+        }, 400);
+    }, kind === 'error' ? 3000 : 2000);
+}
 
 function enhanceSelect(select) {
     if (select.dataset.enhanced === '1') {

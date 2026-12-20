@@ -20,3 +20,29 @@ body.apezk-in-app .apezk-frame {
     border-radius: 8px;
     color: #0d0d12;
 }
+
+.apezk-el-message {
+    opacity: 0;
+    transform: translateY(-16px);
+    transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apezk-el-message.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.apezk-el-message.is-leaving {
+    opacity: 0;
+    transform: translateY(-16px);
+}
+
+.apezk-el-message .el-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.apezk-el-message .el-icon svg {
+    width: 16px;
+    height: 16px;
+}

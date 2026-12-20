@@ -31,7 +31,7 @@ class Config
 
         $nisab = Settings::nisabMinor($settings);
         $assets = [];
-        foreach ($settings['assets'] as $key => $asset) {
+        foreach (Settings::assetDefaults() as $key => $asset) {
             if (empty($asset['enabled'])) {
                 continue;
             }
@@ -45,7 +45,7 @@ class Config
         }
 
         $debts = [];
-        foreach ($settings['liabilities'] as $key => $debt) {
+        foreach (Settings::liabilityDefaults() as $key => $debt) {
             if (empty($debt['enabled'])) {
                 continue;
             }

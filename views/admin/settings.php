@@ -31,31 +31,6 @@ if (!function_exists('apezk_check')) {
     }
 }
 
-if (!function_exists('apezk_extras')) {
-    /**
-     * @param mixed $extra
-     */
-    function apezk_extras(string $name, $extra, string $flagLabel = ''): void
-    {
-        $rows = is_array($extra) ? array_values($extra) : [];
-        while (count($rows) < 5) {
-            $rows[] = ['label' => '', 'zakatable' => false];
-        }
-        echo '<div class="apezk-extras">';
-        foreach ($rows as $index => $row) {
-            if (!is_array($row)) {
-                $row = ['label' => '', 'zakatable' => false];
-            }
-            echo '<div class="apezk-extra">';
-            echo '<input type="text" name="' . esc_attr($name) . '[' . (int) $index . '][label]" value="' . esc_attr((string) ($row['label'] ?? '')) . '" placeholder="' . esc_attr__('Extra field label', 'ape-zakat-calculator') . '">';
-            $flag = $flagLabel !== '' ? $flagLabel : __('Zakatable', 'ape-zakat-calculator');
-            apezk_check($name . '[' . (int) $index . '][zakatable]', !empty($row['zakatable']), $flag);
-            echo '</div>';
-        }
-        echo '</div>';
-    }
-}
-
 $percentFields = [
     'cash' => __('Cash', 'ape-zakat-calculator'),
     'receivables' => __('Money owed to me', 'ape-zakat-calculator'),
@@ -181,22 +156,6 @@ if ($embedUrl !== '') {
                 </div>
             </div>
             <div class="apezk-section">
-                <h2 class="apezk-section-title"><?php echo esc_html__('Asset categories', 'ape-zakat-calculator'); ?></h2>
-                <div class="apezk-switch-grid">
-                    <?php foreach ($settings['assets'] as $key => $asset) : ?>
-                        <?php apezk_check('asset_enabled[' . $key . ']', !empty($asset['enabled']), (string) $asset['title']); ?>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-            <div class="apezk-section">
-                <h2 class="apezk-section-title"><?php echo esc_html__('Debt categories', 'ape-zakat-calculator'); ?></h2>
-                <div class="apezk-switch-grid">
-                    <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
-                        <?php apezk_check('debt_enabled[' . $key . ']', !empty($debt['enabled']), (string) $debt['title']); ?>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-            <div class="apezk-section">
                 <h2 class="apezk-section-title"><?php echo esc_html__('Shortcode', 'ape-zakat-calculator'); ?></h2>
                 <div class="apezk-row">
                     <span class="apezk-label"><?php echo esc_html__('Place on a page', 'ape-zakat-calculator'); ?></span>
@@ -265,58 +224,6 @@ if ($embedUrl !== '') {
                         <div class="apezk-control">
                             <div class="apezk-suffix"><input id="apezk-p-<?php echo esc_attr($key); ?>" name="calculation[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['calculation'][$key]); ?>"><span>%</span></div>
                         </div>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($tab === 'assets') : ?>
-            <div class="apezk-section">
-                <h2 class="apezk-section-title"><?php echo esc_html__('Assets', 'ape-zakat-calculator'); ?></h2>
-                <?php foreach ($settings['assets'] as $key => $asset) : ?>
-                    <div class="apezk-category">
-                        <h3><?php echo esc_html((string) $asset['title']); ?></h3>
-                        <div class="apezk-row"><?php apezk_check('assets[' . $key . '][enabled]', !empty($asset['enabled']), __('Enabled', 'ape-zakat-calculator')); ?></div>
-                        <div class="apezk-row">
-                            <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
-                            <div class="apezk-control"><input name="assets[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $asset['title']); ?>"></div>
-                        </div>
-                        <div class="apezk-row"><?php apezk_check('assets[' . $key . '][allow_custom]', !empty($asset['allow_custom']), __('Visitors can add their own rows. Those rows are counted in full.', 'ape-zakat-calculator')); ?></div>
-                        <?php if ($key === 'business') : ?>
-                            <div class="apezk-row">
-                                <label class="apezk-label" for="apezk-stock-basis"><?php echo esc_html__('Stock label', 'ape-zakat-calculator'); ?></label>
-                                <div class="apezk-control">
-                                    <select id="apezk-stock-basis" name="assets[business][stock_basis]">
-                                        <option value="retail" <?php selected($asset['stock_basis'] ?? '', 'retail'); ?>><?php echo esc_html__('Retail value', 'ape-zakat-calculator'); ?></option>
-                                        <option value="cost" <?php selected($asset['stock_basis'] ?? '', 'cost'); ?>><?php echo esc_html__('Cost', 'ape-zakat-calculator'); ?></option>
-                                    </select>
-                                </div>
-                            </div>
-                        <?php endif; ?>
-                        <p class="apezk-help"><?php echo esc_html__('Extra fields. Leave a label blank to ignore it. Turn zakatable off to record the amount without including it.', 'ape-zakat-calculator'); ?></p>
-                        <?php apezk_extras('assets[' . $key . '][extra]', $asset['extra'] ?? []); ?>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($tab === 'liabilities') : ?>
-            <div class="apezk-section">
-                <h2 class="apezk-section-title"><?php echo esc_html__('Liabilities', 'ape-zakat-calculator'); ?></h2>
-                <p class="apezk-help"><?php echo esc_html__('The calculator deducts the amount entered when the category is deductible. It does not split a balance itself.', 'ape-zakat-calculator'); ?></p>
-                <?php foreach ($settings['liabilities'] as $key => $debt) : ?>
-                    <div class="apezk-category">
-                        <h3><?php echo esc_html((string) $debt['title']); ?></h3>
-                        <div class="apezk-switch-grid">
-                            <?php apezk_check('liabilities[' . $key . '][enabled]', !empty($debt['enabled']), __('Enabled', 'ape-zakat-calculator')); ?>
-                            <?php apezk_check('liabilities[' . $key . '][deductible]', !empty($debt['deductible']), __('Deduct the amount entered', 'ape-zakat-calculator')); ?>
-                            <?php apezk_check('liabilities[' . $key . '][allow_custom]', !empty($debt['allow_custom']), __('Visitors can add extra debt rows', 'ape-zakat-calculator')); ?>
-                        </div>
-                        <div class="apezk-row" style="margin-top: 24px;">
-                            <label class="apezk-label"><?php echo esc_html__('Title', 'ape-zakat-calculator'); ?></label>
-                            <div class="apezk-control"><input name="liabilities[<?php echo esc_attr($key); ?>][title]" value="<?php echo esc_attr((string) $debt['title']); ?>"></div>
-                        </div>
-                        <?php apezk_extras('liabilities[' . $key . '][extra]', $debt['extra'] ?? [], __('Deductible', 'ape-zakat-calculator')); ?>
                     </div>
                 <?php endforeach; ?>
             </div>

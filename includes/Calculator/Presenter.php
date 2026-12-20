@@ -6,6 +6,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+use ApeZakat\Settings;
+
 /**
  * Formats an engine result for the summary screen and email.
  */
@@ -19,7 +21,7 @@ final class Presenter
     public static function present(array $result, array $settings): array
     {
         $general = $settings['general'] ?? [];
-        $assets = is_array($settings['assets'] ?? null) ? $settings['assets'] : [];
+        $assets = Settings::assetDefaults();
         $groups = [];
 
         foreach ($assets as $key => $asset) {

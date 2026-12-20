@@ -205,6 +205,6 @@ check('submission accepted', $built['error'] === '');
 $server = (new WealthCalculator())->calculate($built['input']);
 check('server counts 25 percent of shares', $server['groups']['shares'] === 250000, (string) ($server['groups']['shares'] ?? ''));
 check('server gold 10g 22k at 50', $server['groups']['metals'] === 45833, (string) ($server['groups']['metals'] ?? ''));
-check('server ignores non-deductible card', $server['deductible_liabilities'] === 100000, (string) $server['deductible_liabilities']);
+check('server deducts mortgage and card', $server['deductible_liabilities'] === 150000, (string) $server['deductible_liabilities']);
 
 exit($failed > 0 ? 1 : 0);

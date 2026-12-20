@@ -24,8 +24,6 @@ class SettingsPage
         return [
             'general' => __('General', 'ape-zakat-calculator'),
             'calculation' => __('Zakat calculation', 'ape-zakat-calculator'),
-            'assets' => __('Assets', 'ape-zakat-calculator'),
-            'liabilities' => __('Liabilities', 'ape-zakat-calculator'),
             'email' => __('Email', 'ape-zakat-calculator'),
             'advanced' => __('Advanced', 'ape-zakat-calculator'),
         ];
@@ -198,8 +196,6 @@ class SettingsPage
         $input = $existing;
         if ($tab === 'general') {
             $input['general'] = is_array($posted['general'] ?? null) ? $posted['general'] : [];
-            $input['asset_enabled'] = is_array($posted['asset_enabled'] ?? null) ? $posted['asset_enabled'] : [];
-            $input['debt_enabled'] = is_array($posted['debt_enabled'] ?? null) ? $posted['debt_enabled'] : [];
         } else {
             $input[$tab] = is_array($posted[$tab] ?? null) ? $posted[$tab] : [];
         }

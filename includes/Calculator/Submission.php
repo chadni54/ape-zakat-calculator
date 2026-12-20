@@ -25,8 +25,8 @@ final class Submission
         $decimals = (int) ($general['decimal_places'] ?? 2);
         $decimalSep = (string) ($general['decimal_separator'] ?? '.');
         $thousandSep = (string) ($general['thousand_separator'] ?? ',');
-        $assets = is_array($settings['assets'] ?? null) ? $settings['assets'] : [];
-        $debts = is_array($settings['liabilities'] ?? null) ? $settings['liabilities'] : [];
+        $assets = Settings::assetDefaults();
+        $debts = Settings::liabilityDefaults();
 
         $lines = [];
         $debtLines = [];

@@ -37,23 +37,6 @@ class SettingsSanitizer
             $errors
         );
 
-        $assets = self::categories(
-            is_array($input['assets'] ?? null) ? $input['assets'] : [],
-            $existing['assets'],
-            false
-        );
-
-        $liabilities = self::categories(
-            is_array($input['liabilities'] ?? null) ? $input['liabilities'] : [],
-            $existing['liabilities'],
-            true
-        );
-
-        if ($activeTab === 'general') {
-            $assets = self::applyEnabled($assets, $input['asset_enabled'] ?? []);
-            $liabilities = self::applyEnabled($liabilities, $input['debt_enabled'] ?? []);
-        }
-
         $email = self::email(
             is_array($input['email'] ?? null) ? $input['email'] : [],
             $existing['email']
@@ -68,8 +51,8 @@ class SettingsSanitizer
             'settings' => [
                 'general' => $general,
                 'calculation' => $calculation,
-                'assets' => $assets,
-                'liabilities' => $liabilities,
+                'assets' => Settings::assetDefaults(),
+                'liabilities' => Settings::liabilityDefaults(),
                 'email' => $email,
                 'advanced' => $advanced,
             ],
@@ -216,102 +199,6 @@ class SettingsSanitizer
      * @param array<string, mixed> $existing
      * @return array<string, mixed>
      */
-    private static function categories(array $input, array $existing, bool $debts): array
-    {
-        $clean = [];
-
-        foreach ($existing as $key => $current) {
-            if (!is_array($current)) {
-                continue;
-            }
-
-            $posted = is_array($input[$key] ?? null) ? $input[$key] : [];
-            $row = [
-                'enabled' => self::bool($posted['enabled'] ?? false),
-                'title' => self::text($posted['title'] ?? '', (string) ($current['title'] ?? $key), 80),
-                'description' => array_key_exists('description', $posted)
-                    ? self::textarea($posted['description'] ?? '', 600)
-                    : (string) ($current['description'] ?? ''),
-                'allow_custom' => self::bool($posted['allow_custom'] ?? false),
-                'extra' => self::extraFields($posted['extra'] ?? []),
-            ];
-
-            if ($debts) {
-                $row['deductible'] = self::bool($posted['deductible'] ?? false);
-            }
-
-            if ($key === 'business' && !$debts) {
-                $basis = ($posted['stock_basis'] ?? '') === 'cost' ? 'cost' : 'retail';
-                $row['stock_basis'] = $basis;
-            }
-
-            if ($key === 'metals') {
-                $row['stock_basis'] = '';
-            }
-
-            $clean[$key] = $row;
-        }
-
-        return $clean;
-    }
-
-    /**
-     * @param mixed $posted
-     * @return array<int, array{label: string, zakatable: bool}>
-     */
-    private static function extraFields($posted): array
-    {
-        if (!is_array($posted)) {
-            return [];
-        }
-
-        $fields = [];
-        foreach ($posted as $field) {
-            if (!is_array($field)) {
-                continue;
-            }
-            $label = sanitize_text_field((string) ($field['label'] ?? ''));
-            if ($label === '') {
-                continue;
-            }
-            $fields[] = [
-                'label' => function_exists('mb_substr') ? mb_substr($label, 0, 80) : substr($label, 0, 80),
-                'zakatable' => self::bool($field['zakatable'] ?? false),
-            ];
-            if (count($fields) >= 5) {
-                break;
-            }
-        }
-
-        return $fields;
-    }
-
-    /**
-     * @param array<string, mixed> $categories
-     * @param mixed $posted
-     * @return array<string, mixed>
-     */
-    private static function applyEnabled(array $categories, $posted): array
-    {
-        if (!is_array($posted)) {
-            return $categories;
-        }
-
-        foreach ($categories as $key => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-            $categories[$key]['enabled'] = self::bool($posted[$key] ?? false);
-        }
-
-        return $categories;
-    }
-
-    /**
-     * @param array<string, mixed> $input
-     * @param array<string, mixed> $existing
-     * @return array<string, mixed>
-     */
     private static function email(array $input, array $existing): array
     {
         $from = sanitize_email((string) ($input['from_address'] ?? ''));
@@ -359,13 +246,6 @@ class SettingsSanitizer
         if ($text === '') {
             $text = $fallback;
         }
-
-        return function_exists('mb_substr') ? mb_substr($text, 0, $max) : substr($text, 0, $max);
-    }
-
-    private static function textarea($value, int $max): string
-    {
-        $text = sanitize_textarea_field((string) $value);
 
         return function_exists('mb_substr') ? mb_substr($text, 0, $max) : substr($text, 0, $max);
     }

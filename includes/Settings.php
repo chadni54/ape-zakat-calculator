@@ -215,7 +215,11 @@ class Settings
             return self::withDonationCurrency($defaults);
         }
 
-        return self::withDonationCurrency(self::merge($defaults, $saved));
+        $settings = self::withDonationCurrency(self::merge($defaults, $saved));
+        $settings['assets'] = self::assetDefaults();
+        $settings['liabilities'] = self::liabilityDefaults();
+
+        return $settings;
     }
 
     /**

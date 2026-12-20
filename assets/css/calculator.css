@@ -8,7 +8,7 @@
     font-family: var(--apezk-font, "Open Sans", sans-serif);
     font-size: var(--apezk-font-size, 16px);
     line-height: 1.5;
-    border-radius: var(--apezk-radius, 12px);
+    border-radius: var(--apezk-radius, 8px);
 }
 
 .ape-zakat *,
@@ -20,7 +20,7 @@
 .ape-zakat__card {
     background: var(--apezk-card, #fff);
     border: 1px solid var(--apezk-border, #D9DEE7);
-    border-radius: var(--apezk-radius, 12px);
+    border-radius: var(--apezk-radius, 8px);
     padding: 28px 22px;
 }
 
@@ -104,7 +104,7 @@
 .ape-zakat__bar span {
     display: block;
     height: 100%;
-    background: var(--apezk-progress, #0F766E);
+    background: var(--apezk-progress, #F16043);
 }
 
 .ape-zakat__choice {
@@ -120,8 +120,8 @@
 }
 
 .ape-zakat__choice.is-selected {
-    border-color: var(--apezk-primary, #0F6E6B);
-    box-shadow: inset 0 0 0 1px var(--apezk-primary, #0F6E6B);
+    border-color: var(--apezk-primary, #F16043);
+    box-shadow: inset 0 0 0 1px var(--apezk-primary, #F16043);
 }
 
 .ape-zakat__choice strong,
@@ -260,14 +260,14 @@
 }
 
 .ape-zakat__line.is-total dd {
-    color: var(--apezk-primary, #0F6E6B);
+    color: var(--apezk-primary, #F16043);
 }
 
 .ape-zakat__edit {
     margin-left: 8px;
     border: 0;
     background: transparent;
-    color: var(--apezk-primary, #0F6E6B);
+    color: var(--apezk-primary, #F16043);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -286,7 +286,7 @@
 .ape-zakat__ghost,
 .ape-zakat__add {
     min-height: var(--apezk-button-height, 48px);
-    border-radius: var(--apezk-radius, 12px);
+    border-radius: var(--apezk-radius, 8px);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
@@ -296,7 +296,7 @@
 .ape-zakat__primary {
     flex: 1;
     border: 0;
-    background: var(--apezk-button, #0F766E);
+    background: var(--apezk-button, #F16043);
     color: var(--apezk-button-text, #fff);
 }
 
@@ -358,7 +358,7 @@
 .ape-zakat button:focus-visible,
 .ape-zakat input:focus-visible,
 .ape-zakat select:focus-visible {
-    outline: 2px solid var(--apezk-primary, #0F6E6B);
+    outline: 2px solid var(--apezk-primary, #F16043);
     outline-offset: 2px;
 }
 

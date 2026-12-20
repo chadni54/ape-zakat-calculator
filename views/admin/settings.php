@@ -330,55 +330,6 @@ if ($embedUrl !== '') {
             </div>
         <?php endif; ?>
 
-        <?php if ($tab === 'design') : ?>
-            <div class="apezk-section">
-                <h2 class="apezk-section-title"><?php echo esc_html__('Design', 'ape-zakat-calculator'); ?></h2>
-                <?php
-                $colors = [
-                    'primary' => __('Primary colour', 'ape-zakat-calculator'),
-                    'secondary' => __('Secondary colour', 'ape-zakat-calculator'),
-                    'button_bg' => __('Button colour', 'ape-zakat-calculator'),
-                    'button_text' => __('Button text colour', 'ape-zakat-calculator'),
-                    'heading' => __('Heading colour', 'ape-zakat-calculator'),
-                    'text' => __('Text colour', 'ape-zakat-calculator'),
-                    'page_bg' => __('Background colour', 'ape-zakat-calculator'),
-                    'card_bg' => __('Card colour', 'ape-zakat-calculator'),
-                    'border' => __('Border colour', 'ape-zakat-calculator'),
-                    'progress' => __('Progress bar colour', 'ape-zakat-calculator'),
-                ];
-                foreach ($colors as $key => $label) :
-                    ?>
-                    <div class="apezk-row apezk-color-field">
-                        <label class="apezk-label" for="apezk-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></label>
-                        <div class="apezk-control"><input class="apezk-color" id="apezk-<?php echo esc_attr($key); ?>" name="design[<?php echo esc_attr($key); ?>]" value="<?php echo esc_attr((string) $settings['design'][$key]); ?>"></div>
-                    </div>
-                <?php endforeach; ?>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-radius"><?php echo esc_html__('Border radius', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="0" max="32" id="apezk-radius" name="design[radius]" value="<?php echo esc_attr((string) $settings['design']['radius']); ?>"><span>px</span></div></div>
-                </div>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-input-h"><?php echo esc_html__('Input height', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="36" max="64" id="apezk-input-h" name="design[input_height]" value="<?php echo esc_attr((string) $settings['design']['input_height']); ?>"><span>px</span></div></div>
-                </div>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-button-h"><?php echo esc_html__('Button height', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="36" max="64" id="apezk-button-h" name="design[button_height]" value="<?php echo esc_attr((string) $settings['design']['button_height']); ?>"><span>px</span></div></div>
-                </div>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-width"><?php echo esc_html__('Container width', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="320" max="1200" id="apezk-width" name="design[container_width]" value="<?php echo esc_attr((string) $settings['design']['container_width']); ?>"><span>px</span></div></div>
-                </div>
-                <div class="apezk-row">
-                    <label class="apezk-label" for="apezk-font"><?php echo esc_html__('Font size', 'ape-zakat-calculator'); ?></label>
-                    <div class="apezk-control"><div class="apezk-suffix"><input type="number" min="14" max="22" id="apezk-font" name="design[font_size]" value="<?php echo esc_attr((string) $settings['design']['font_size']); ?>"><span>px</span></div></div>
-                </div>
-                <div class="apezk-actions">
-                    <button type="submit" class="apezk-btn apezk-btn-ghost" name="apezk_action" value="reset_design"><?php echo esc_html__('Reset appearance', 'ape-zakat-calculator'); ?></button>
-                </div>
-            </div>
-        <?php endif; ?>
-
         <?php if ($tab === 'email') : ?>
             <div class="apezk-section">
                 <h2 class="apezk-section-title"><?php echo esc_html__('Email', 'ape-zakat-calculator'); ?></h2>

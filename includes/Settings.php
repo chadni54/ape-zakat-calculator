@@ -64,23 +64,6 @@ class Settings
             ],
             'assets' => self::assetDefaults(),
             'liabilities' => self::liabilityDefaults(),
-            'design' => [
-                'primary' => '#0F6E6B',
-                'secondary' => '#16324F',
-                'button_bg' => '#0F766E',
-                'button_text' => '#FFFFFF',
-                'heading' => '#16324F',
-                'text' => '#243044',
-                'page_bg' => '#F4F6F8',
-                'card_bg' => '#FFFFFF',
-                'border' => '#D9DEE7',
-                'progress' => '#0F766E',
-                'radius' => 12,
-                'input_height' => 48,
-                'button_height' => 48,
-                'container_width' => 720,
-                'font_size' => 16,
-            ],
             'email' => [
                 'enabled' => true,
                 'subject' => 'Your zakat calculation',
@@ -241,6 +224,42 @@ class Settings
     public static function update(array $settings): void
     {
         update_option(self::OPTION, $settings, false);
+    }
+
+    /**
+     * Live Colors & Style values from Ape Donate settings.
+     *
+     * @return array{button: string, button_text: string, font: string, radius: int}
+     */
+    public static function donationStyle(): array
+    {
+        $color = get_option('ape_donate_settings_color', []);
+        if (!is_array($color)) {
+            $color = [];
+        }
+
+        $button = sanitize_hex_color((string) ($color['primary_btn'] ?? '')) ?: '#F16043';
+        $buttonText = sanitize_hex_color((string) ($color['primary_btn_text'] ?? '')) ?: '#FFFFFF';
+        $font = sanitize_text_field((string) ($color['fontFamily'] ?? ''));
+        $font = preg_replace('/[^a-zA-Z0-9 \-,"\']/', '', $font) ?? '';
+        if ($font === '') {
+            $font = 'Open Sans, sans-serif';
+        }
+
+        $radius = isset($color['button_border_radius']) ? (int) $color['button_border_radius'] : 8;
+        if ($radius < 0) {
+            $radius = 0;
+        }
+        if ($radius > 32) {
+            $radius = 32;
+        }
+
+        return [
+            'button' => $button,
+            'button_text' => $buttonText,
+            'font' => $font,
+            'radius' => $radius,
+        ];
     }
 
     /**

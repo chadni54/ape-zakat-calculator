@@ -59,11 +59,8 @@ class Config
             ];
         }
 
-        $font = '';
-        $color = get_option('ape_donate_settings_color', []);
-        if (is_array($color) && !empty($color['fontFamily'])) {
-            $font = preg_replace('/[^a-zA-Z0-9 \-,]/', '', (string) $color['fontFamily']) ?? '';
-        }
+        $style = Settings::donationStyle();
+        $font = $style['font'];
 
         return [
             'restUrl' => esc_url_raw(rest_url('ape-zakat/v1/')),

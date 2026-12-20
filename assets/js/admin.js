@@ -1,5 +1,4 @@
 jQuery(function ($) {
-    $('.apezk-color').wpColorPicker();
     document.querySelectorAll('.apezk-control select').forEach(enhanceSelect);
 
     var cancel = document.getElementById('apezk-cancel');

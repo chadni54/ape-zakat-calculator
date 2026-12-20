@@ -612,17 +612,6 @@ body.apezk-embed #wpbody-content:has(.apezk-admin) {
     color: #606266;
 }
 
-.apezk-color-field .wp-picker-container {
-    display: inline-block;
-}
-
-.apezk-color-field .wp-color-result.button {
-    height: 44px;
-    border-radius: 10px;
-    border-color: #e8eaf1;
-    box-shadow: none;
-}
-
 @media (max-width: 960px) {
     body:not(.apezk-embed) .apezk-panel {
         flex-direction: column;

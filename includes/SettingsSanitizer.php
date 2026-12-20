@@ -54,12 +54,6 @@ class SettingsSanitizer
             $liabilities = self::applyEnabled($liabilities, $input['debt_enabled'] ?? []);
         }
 
-        $design = self::design(
-            is_array($input['design'] ?? null) ? $input['design'] : [],
-            $existing['design'],
-            $errors
-        );
-
         $email = self::email(
             is_array($input['email'] ?? null) ? $input['email'] : [],
             $existing['email']
@@ -76,7 +70,6 @@ class SettingsSanitizer
                 'calculation' => $calculation,
                 'assets' => $assets,
                 'liabilities' => $liabilities,
-                'design' => $design,
                 'email' => $email,
                 'advanced' => $advanced,
             ],
@@ -315,47 +308,6 @@ class SettingsSanitizer
     /**
      * @param array<string, mixed> $input
      * @param array<string, mixed> $existing
-     * @param string[] $errors
-     * @return array<string, mixed>
-     */
-    private static function design(array $input, array $existing, array &$errors): array
-    {
-        $colors = [
-            'primary',
-            'secondary',
-            'button_bg',
-            'button_text',
-            'heading',
-            'text',
-            'page_bg',
-            'card_bg',
-            'border',
-            'progress',
-        ];
-
-        $clean = $existing;
-        foreach ($colors as $key) {
-            $clean[$key] = self::color((string) ($input[$key] ?? ''), (string) $existing[$key]);
-        }
-
-        if (self::contrastRatio($clean['button_text'], $clean['button_bg']) < 4.5) {
-            $errors[] = __('Button text and button background do not meet contrast requirements. The previous button colours were kept.', 'ape-zakat-calculator');
-            $clean['button_text'] = (string) $existing['button_text'];
-            $clean['button_bg'] = (string) $existing['button_bg'];
-        }
-
-        $clean['radius'] = self::intBetween($input['radius'] ?? 12, 0, 32);
-        $clean['input_height'] = self::intBetween($input['input_height'] ?? 48, 36, 64);
-        $clean['button_height'] = self::intBetween($input['button_height'] ?? 48, 36, 64);
-        $clean['container_width'] = self::intBetween($input['container_width'] ?? 720, 320, 1200);
-        $clean['font_size'] = self::intBetween($input['font_size'] ?? 16, 14, 22);
-
-        return $clean;
-    }
-
-    /**
-     * @param array<string, mixed> $input
-     * @param array<string, mixed> $existing
      * @return array<string, mixed>
      */
     private static function email(array $input, array $existing): array
@@ -486,13 +438,6 @@ class SettingsSanitizer
         return $whole . '.' . $fraction;
     }
 
-    private static function color(string $value, string $fallback): string
-    {
-        $color = sanitize_hex_color($value);
-
-        return $color ?: $fallback;
-    }
-
     private static function css(string $css): string
     {
         $css = wp_strip_all_tags($css);
@@ -502,35 +447,5 @@ class SettingsSanitizer
         }
 
         return function_exists('mb_substr') ? mb_substr($css, 0, 5000) : substr($css, 0, 5000);
-    }
-
-    private static function contrastRatio(string $hexA, string $hexB): float
-    {
-        $lighter = max(self::luminance($hexA), self::luminance($hexB));
-        $darker = min(self::luminance($hexA), self::luminance($hexB));
-
-        return ($lighter + 0.05) / ($darker + 0.05);
-    }
-
-    private static function luminance(string $hex): float
-    {
-        $hex = ltrim($hex, '#');
-        if (strlen($hex) !== 6) {
-            return 0;
-        }
-
-        $channels = [
-            hexdec(substr($hex, 0, 2)) / 255,
-            hexdec(substr($hex, 2, 2)) / 255,
-            hexdec(substr($hex, 4, 2)) / 255,
-        ];
-
-        $linear = array_map(static function (float $channel): float {
-            return $channel <= 0.03928
-                ? $channel / 12.92
-                : (($channel + 0.055) / 1.055) ** 2.4;
-        }, $channels);
-
-        return (0.2126 * $linear[0]) + (0.7152 * $linear[1]) + (0.0722 * $linear[2]);
     }
 }

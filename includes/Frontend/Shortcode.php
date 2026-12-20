@@ -58,25 +58,13 @@ class Shortcode
 
         self::$instance++;
         $id = 'ape-zakat-' . self::$instance;
-        $design = $settings['design'];
+        $styleSettings = Settings::donationStyle();
         $style = sprintf(
-            '--apezk-primary:%1$s;--apezk-secondary:%2$s;--apezk-button:%3$s;--apezk-button-text:%4$s;--apezk-heading:%5$s;--apezk-text:%6$s;--apezk-page:%7$s;--apezk-card:%8$s;--apezk-border:%9$s;--apezk-progress:%10$s;--apezk-radius:%11$dpx;--apezk-input-height:%12$dpx;--apezk-button-height:%13$dpx;--apezk-width:%14$dpx;--apezk-font-size:%15$dpx;--apezk-font:%16$s;',
-            $design['primary'],
-            $design['secondary'],
-            $design['button_bg'],
-            $design['button_text'],
-            $design['heading'],
-            $design['text'],
-            $design['page_bg'],
-            $design['card_bg'],
-            $design['border'],
-            $design['progress'],
-            (int) $design['radius'],
-            (int) $design['input_height'],
-            (int) $design['button_height'],
-            (int) $design['container_width'],
-            (int) $design['font_size'],
-            $config['fontFamily'] !== '' ? $config['fontFamily'] : 'Open Sans, sans-serif'
+            '--apezk-primary:%1$s;--apezk-button:%1$s;--apezk-progress:%1$s;--apezk-button-text:%2$s;--apezk-radius:%3$dpx;--apezk-font:%4$s;',
+            $styleSettings['button'],
+            $styleSettings['button_text'],
+            $styleSettings['radius'],
+            $styleSettings['font']
         );
 
         $json = wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
@@ -101,6 +89,8 @@ class Shortcode
         $enginePath = APEZK_PATH . 'assets/js/engine.js';
         $scriptPath = APEZK_PATH . 'assets/js/calculator.js';
 
+        $this->enqueueFont(Settings::donationStyle()['font']);
+
         wp_enqueue_style(
             'ape-zakat',
             APEZK_URL . 'assets/css/calculator.css',
@@ -122,6 +112,41 @@ class Shortcode
             ['ape-zakat-engine'],
             file_exists($scriptPath) ? (string) filemtime($scriptPath) : APEZK_VERSION,
             true
+        );
+    }
+
+    private function enqueueFont(string $fontFamily): void
+    {
+        $name = trim(explode(',', $fontFamily)[0], " \t\"'");
+        if ($name === '') {
+            return;
+        }
+
+        $system = [
+            'Arial',
+            'Helvetica',
+            'Times New Roman',
+            'Courier New',
+            'Verdana',
+            'Georgia',
+            'Palatino',
+            'Garamond',
+            'Bookman',
+            'Comic Sans MS',
+            'Trebuchet MS',
+            'Arial Black',
+            'Impact',
+            'Tahoma',
+        ];
+        if (in_array($name, $system, true)) {
+            return;
+        }
+
+        wp_enqueue_style(
+            'ape-zakat-font',
+            'https://fonts.googleapis.com/css2?family=' . rawurlencode($name) . ':wght@400;500;600;700&display=swap',
+            [],
+            null
         );
     }
 }

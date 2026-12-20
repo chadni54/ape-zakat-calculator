@@ -26,7 +26,6 @@ class SettingsPage
             'calculation' => __('Zakat calculation', 'ape-zakat-calculator'),
             'assets' => __('Assets', 'ape-zakat-calculator'),
             'liabilities' => __('Liabilities', 'ape-zakat-calculator'),
-            'design' => __('Design', 'ape-zakat-calculator'),
             'email' => __('Email', 'ape-zakat-calculator'),
             'advanced' => __('Advanced', 'ape-zakat-calculator'),
         ];
@@ -110,12 +109,11 @@ class SettingsPage
             });
         }
 
-        wp_enqueue_style('wp-color-picker');
         wp_enqueue_style('ape-zakat-open-sans', 'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap', [], null);
         $css = APEZK_PATH . 'assets/css/admin.css';
         $js = APEZK_PATH . 'assets/js/admin.js';
         wp_enqueue_style('ape-zakat-admin', APEZK_URL . 'assets/css/admin.css', [], file_exists($css) ? (string) filemtime($css) : APEZK_VERSION);
-        wp_enqueue_script('ape-zakat-admin', APEZK_URL . 'assets/js/admin.js', ['jquery', 'wp-color-picker'], file_exists($js) ? (string) filemtime($js) : APEZK_VERSION, true);
+        wp_enqueue_script('ape-zakat-admin', APEZK_URL . 'assets/js/admin.js', ['jquery'], file_exists($js) ? (string) filemtime($js) : APEZK_VERSION, true);
     }
 
     public function handle(): void
@@ -149,15 +147,14 @@ class SettingsPage
 
         $css = APEZK_PATH . 'assets/css/admin.css';
         $js = APEZK_PATH . 'assets/js/admin.js';
-        wp_enqueue_style('wp-color-picker');
-        wp_enqueue_style('ape-zakat-admin', APEZK_URL . 'assets/css/admin.css', ['wp-color-picker'], file_exists($css) ? (string) filemtime($css) : APEZK_VERSION);
-        wp_enqueue_script('ape-zakat-admin', APEZK_URL . 'assets/js/admin.js', ['jquery', 'wp-color-picker'], file_exists($js) ? (string) filemtime($js) : APEZK_VERSION, true);
+        wp_enqueue_style('ape-zakat-admin', APEZK_URL . 'assets/css/admin.css', [], file_exists($css) ? (string) filemtime($css) : APEZK_VERSION);
+        wp_enqueue_script('ape-zakat-admin', APEZK_URL . 'assets/js/admin.js', ['jquery'], file_exists($js) ? (string) filemtime($js) : APEZK_VERSION, true);
 
         echo '<!DOCTYPE html><html><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '"><meta name="viewport" content="width=device-width, initial-scale=1">';
-        wp_print_styles(['wp-color-picker', 'ape-zakat-admin']);
+        wp_print_styles(['ape-zakat-admin']);
         echo '</head><body class="wp-admin apezk-embed">';
         $this->includeView(true, admin_url('admin-ajax.php?action=apezk_embed'));
-        wp_print_scripts(['jquery', 'wp-color-picker', 'ape-zakat-admin']);
+        wp_print_scripts(['jquery', 'ape-zakat-admin']);
         echo '</body></html>';
         exit;
     }
@@ -178,12 +175,6 @@ class SettingsPage
 
         $action = sanitize_key(wp_unslash($_POST['apezk_action'] ?? 'save'));
         $existing = Settings::get();
-
-        if ($action === 'reset_design') {
-            $existing['design'] = Settings::defaults()['design'];
-            Settings::update($existing);
-            $this->redirect($tab, ['updated' => '1']);
-        }
 
         if ($action === 'reset_all') {
             if (empty($_POST['reset_confirm'])) {

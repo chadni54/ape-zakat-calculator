@@ -160,9 +160,6 @@
             if (current.type === 'own') {
                 return config.strings.ownHelp;
             }
-            if (current.type === 'owe') {
-                return config.strings.oweHelp;
-            }
             return '';
         }
 
@@ -171,7 +168,7 @@
                 return '';
             }
             return '<button type="button" class="ape-zakat__back ape-zakat__back-icon" aria-label="' + esc(config.strings.back) + '">'
-                + '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                + '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M41.4 297.4C28.9 309.9 28.9 330.2 41.4 342.7L169.4 470.7C181.9 483.2 202.2 483.2 214.7 470.7C227.2 458.2 227.2 437.9 214.7 425.4L141.3 352L576 352C593.7 352 608 337.7 608 320C608 302.3 593.7 288 576 288L141.3 288L214.7 214.6C227.2 202.1 227.2 181.8 214.7 169.3C202.2 156.8 181.9 156.8 169.4 169.3L41.4 297.3z"/></svg>'
                 + '</button>';
         }
 
@@ -198,12 +195,13 @@
             var back = backIcon();
             if (back || title || description) {
                 heading = '<div class="ape-zakat__heading">'
+                    + back
                     + '<div class="ape-zakat__heading-text">'
                     + (title ? '<h2 class="ape-zakat__step-title">' + esc(title) + '</h2>' : '')
                     + (description ? '<p class="ape-zakat__step-desc">' + esc(description) + '</p>' : '')
-                    + '</div>' + back + '</div>';
+                    + '</div></div>';
             }
-            var progress = '<div class="ape-zakat__progress">' + heading + count + bar + '</div>';
+            var progress = '<div class="ape-zakat__progress' + (back ? ' has-back' : '') + '">' + heading + count + bar + '</div>';
 
             return '<div class="ape-zakat__card">' + progress
                 + '<div class="ape-zakat__body">' + body(current) + '</div>'
@@ -371,9 +369,9 @@
                     + '<label class="ape-zakat__consent"><input type="checkbox" name="marketing"><span>' + esc(config.strings.consent) + '</span></label>'
                     + '<div class="ape-zakat__hp" aria-hidden="true"><label>Leave blank<input type="text" name="apezk_hp" tabindex="-1" autocomplete="off"></label></div>'
                     + '<button type="submit" class="ape-zakat__primary">' + esc(config.strings.save) + '</button>'
-                    + '<button type="button" class="ape-zakat__skip" data-skip="1">' + esc(config.strings.skip) + '</button></form>';
+                    + doneActions(true) + '</form>';
             } else {
-                return '';
+                html = doneActions(false);
             }
             if (state.message) {
                 html += '<p class="ape-zakat__note">' + esc(state.message) + '</p>';
@@ -382,9 +380,16 @@
                 html += '<p class="ape-zakat__note"><strong>' + esc(config.strings.code) + '</strong> ' + esc(state.token) + '</p>';
             }
             if (state.panel === 'kept') {
-                html += '</div>';
+                html += doneActions(false) + '</div>';
             }
             return html;
+        }
+
+        function doneActions(includeSkip) {
+            return '<div class="ape-zakat__done-actions">'
+                + (includeSkip ? '<button type="button" class="ape-zakat__ghost" data-skip="1">' + esc(config.strings.skip) + '</button>' : '')
+                + '<button type="button" class="ape-zakat__pdf" data-pdf="1">' + esc(config.strings.downloadPdf) + '</button>'
+                + '</div>';
         }
 
         function actions(current) {
@@ -688,6 +693,10 @@
                     state.token = '';
                     render();
                 });
+            }
+            var pdf = app.querySelector('[data-pdf]');
+            if (pdf) {
+                pdf.addEventListener('click', downloadPdf);
             }
             var form = app.querySelector('.ape-zakat__save');
             if (form) {
@@ -1076,6 +1085,130 @@
                 return value;
             }
             return engine.formatMinor(value || 0, config.currency);
+        }
+
+        function downloadPdf() {
+            var data = state.savedSummary ? null : snapshot();
+            if (data && data.invalid) {
+                var error = app.querySelector('.ape-zakat__error');
+                if (error) {
+                    error.textContent = config.strings.invalid;
+                }
+                return;
+            }
+            var result = state.savedSummary || resultFrom(data);
+            var rows = [
+                config.strings.nisab + ': ' + money(result.nisab)
+            ];
+            if (state.savedSummary) {
+                (result.groups || []).forEach(function (group) {
+                    rows.push(group.label + ': ' + group.amount);
+                });
+            } else {
+                config.assets.forEach(function (asset) {
+                    if (state.selectedAssets.indexOf(asset.key) === -1 || !result.groups[asset.key]) {
+                        return;
+                    }
+                    rows.push(asset.title + ': ' + engine.formatMinor(result.groups[asset.key], config.currency));
+                });
+            }
+            rows.push(config.strings.total + ': ' + money(result.totalAssets != null ? result.totalAssets : result.total_assets));
+            rows.push(config.strings.deductible + ': ' + money(result.deductible != null ? result.deductible : result.liabilities));
+            rows.push(config.strings.net + ': ' + money(result.net));
+            rows.push(config.strings.zakat + ' (' + config.rateLabel + '%): ' + money(result.zakat));
+            if (result.hawlRequired && result.hawlMet === false) {
+                rows.push(config.strings.hawlNote + ' ' + money(result.zakatIfDue));
+            } else if (result.nisabMet === false) {
+                rows.push(config.strings.belowNisab);
+            }
+            rows.push(config.strings.disclaimer);
+            triggerPdfDownload(buildPdf(config.strings.doneTitle || 'Zakat calculation', rows));
+        }
+
+        function buildPdf(title, rows) {
+            var lines = [title, ''].concat(rows);
+            var content = 'BT\n/F1 18 Tf\n50 790 Td\n';
+            lines.forEach(function (line, index) {
+                wrapPdfText(line, index === 0 ? 42 : 78).forEach(function (part, partIndex) {
+                    if (index === 0 && partIndex === 0) {
+                        content += '(' + pdfEscape(part) + ') Tj\n/F1 11 Tf\n0 -28 Td\n';
+                        return;
+                    }
+                    content += '0 -16 Td\n(' + pdfEscape(part) + ') Tj\n';
+                });
+            });
+            content += 'ET';
+            var objects = [
+                '<< /Type /Catalog /Pages 2 0 R >>',
+                '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+                '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+                '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+                '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
+            ];
+            var pdf = '%PDF-1.4\n';
+            var offsets = [0];
+            objects.forEach(function (object, index) {
+                offsets.push(pdf.length);
+                pdf += (index + 1) + ' 0 obj\n' + object + '\nendobj\n';
+            });
+            var xref = pdf.length;
+            pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
+            offsets.slice(1).forEach(function (offset) {
+                pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+            });
+            pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+            return pdf;
+        }
+
+        function wrapPdfText(text, width) {
+            var words = String(text || '').split(/\s+/);
+            var lines = [];
+            var current = '';
+            words.forEach(function (word) {
+                var next = current ? current + ' ' + word : word;
+                if (next.length > width && current) {
+                    lines.push(current);
+                    current = word;
+                    return;
+                }
+                current = next;
+            });
+            if (current || !lines.length) {
+                lines.push(current);
+            }
+            return lines;
+        }
+
+        function pdfEscape(text) {
+            return toWinAnsi(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+        }
+
+        function toWinAnsi(text) {
+            return String(text || '')
+                .replace(/\u00a3/g, '\xA3')
+                .replace(/\u20ac/g, 'EUR ')
+                .replace(/[\u2018\u2019]/g, "'")
+                .replace(/[\u201c\u201d]/g, '"')
+                .replace(/[\u2013\u2014]/g, '-')
+                .replace(/[^\x09\x0A\x0D\x20-\x7E\xA3]/g, '?');
+        }
+
+        function triggerPdfDownload(pdf) {
+            var bytes = new Uint8Array(pdf.length);
+            for (var i = 0; i < pdf.length; i++) {
+                bytes[i] = pdf.charCodeAt(i) & 255;
+            }
+            var blob = new Blob([bytes], { type: 'application/pdf' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = 'zakat-calculation.pdf';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function () {
+                URL.revokeObjectURL(url);
+            }, 1000);
         }
 
         function save(form) {

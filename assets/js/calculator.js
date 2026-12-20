@@ -1097,54 +1097,257 @@
                 return;
             }
             var result = state.savedSummary || resultFrom(data);
-            var rows = [
-                config.strings.nisab + ': ' + money(result.nisab)
-            ];
+            var rows = [];
+            if (config.dateLabel) {
+                rows.push({ label: config.strings.date, value: config.dateLabel });
+            }
+            rows.push({ label: config.strings.nisab, value: money(result.nisab) });
             if (state.savedSummary) {
                 (result.groups || []).forEach(function (group) {
-                    rows.push(group.label + ': ' + group.amount);
+                    rows.push({ label: group.label, value: group.amount });
                 });
             } else {
                 config.assets.forEach(function (asset) {
                     if (state.selectedAssets.indexOf(asset.key) === -1 || !result.groups[asset.key]) {
                         return;
                     }
-                    rows.push(asset.title + ': ' + engine.formatMinor(result.groups[asset.key], config.currency));
+                    rows.push({
+                        label: asset.title,
+                        value: engine.formatMinor(result.groups[asset.key], config.currency)
+                    });
                 });
             }
-            rows.push(config.strings.total + ': ' + money(result.totalAssets != null ? result.totalAssets : result.total_assets));
-            rows.push(config.strings.deductible + ': ' + money(result.deductible != null ? result.deductible : result.liabilities));
-            rows.push(config.strings.net + ': ' + money(result.net));
-            rows.push(config.strings.zakat + ' (' + config.rateLabel + '%): ' + money(result.zakat));
+            rows.push({
+                label: config.strings.total,
+                value: money(result.totalAssets != null ? result.totalAssets : result.total_assets),
+                section: true
+            });
+            rows.push({
+                label: config.strings.deductible,
+                value: money(result.deductible != null ? result.deductible : result.liabilities)
+            });
+            rows.push({
+                label: config.strings.net,
+                value: money(result.net),
+                emphasis: true
+            });
+            rows.push({
+                label: config.strings.zakat + ' (' + config.rateLabel + '%)',
+                value: money(result.zakat),
+                highlight: true
+            });
+            var notes = [];
             if (result.hawlRequired && result.hawlMet === false) {
-                rows.push(config.strings.hawlNote + ' ' + money(result.zakatIfDue));
+                notes.push(config.strings.hawlNote + ' ' + money(result.zakatIfDue));
             } else if (result.nisabMet === false) {
-                rows.push(config.strings.belowNisab);
+                notes.push(config.strings.belowNisab);
             }
-            rows.push(config.strings.disclaimer);
-            triggerPdfDownload(buildPdf(config.strings.doneTitle || 'Zakat calculation', rows));
+            triggerPdfDownload(buildPdf({
+                orgName: config.orgName || '',
+                orgAddress: config.orgAddress || '',
+                accent: config.accent || '#F16043',
+                subtitle: config.strings.pdfSubtitle || 'Zakat Calculation Summary',
+                title: config.strings.pdfTitle || 'Your zakat calculation',
+                lead: config.strings.doneText || '',
+                continued: config.strings.pdfContinued || 'Zakat calculation continued',
+                rows: rows,
+                notes: notes,
+                disclaimer: config.strings.disclaimer || ''
+            }));
         }
 
-        function buildPdf(title, rows) {
-            var lines = [title, ''].concat(rows);
-            var content = 'BT\n/F1 18 Tf\n50 790 Td\n';
-            lines.forEach(function (line, index) {
-                wrapPdfText(line, index === 0 ? 42 : 78).forEach(function (part, partIndex) {
-                    if (index === 0 && partIndex === 0) {
-                        content += '(' + pdfEscape(part) + ') Tj\n/F1 11 Tf\n0 -28 Td\n';
-                        return;
-                    }
-                    content += '0 -16 Td\n(' + pdfEscape(part) + ') Tj\n';
+        function buildPdf(doc) {
+            var pages = layoutPdfPages(doc);
+            return assemblePdf(pages);
+        }
+
+        function layoutPdfPages(doc) {
+            var pageWidth = 595;
+            var pageHeight = 842;
+            var margin = 46;
+            var contentWidth = pageWidth - margin * 2;
+            var footerTop = 96;
+            var colors = {
+                text: hexRgb('#4a5568'),
+                heading: hexRgb('#2d3748'),
+                muted: hexRgb('#666666'),
+                line: hexRgb('#e2e8f0'),
+                box: hexRgb('#f9fafb'),
+                white: hexRgb('#ffffff'),
+                accent: hexRgb(doc.accent || '#F16043'),
+                highlight: hexRgb('#2d3748')
+            };
+            var rows = (doc.rows || []).map(function (row) {
+                var highlight = !!row.highlight;
+                var labelSize = highlight ? 12 : 11;
+                var valueSize = highlight ? 16 : (row.emphasis ? 12 : 11);
+                var labelWidth = contentWidth - 168;
+                var labelLines = wrapPdfText(row.label, labelWidth, labelSize, highlight || row.emphasis);
+                var height = Math.max(highlight ? 42 : 34, 16 + labelLines.length * 14);
+                return {
+                    labelLines: labelLines,
+                    value: String(row.value || ''),
+                    highlight: highlight,
+                    emphasis: !!row.emphasis,
+                    section: !!row.section,
+                    labelSize: labelSize,
+                    valueSize: valueSize,
+                    height: height
+                };
+            });
+            var notes = [];
+            (doc.notes || []).forEach(function (note) {
+                wrapPdfText(note, contentWidth - 8, 10, false).forEach(function (line) {
+                    notes.push(line);
                 });
             });
-            content += 'ET';
-            var objects = [
-                '<< /Type /Catalog /Pages 2 0 R >>',
-                '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-                '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-                '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
-                '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
-            ];
+
+            var pages = [];
+            var index = 0;
+            var noteIndex = 0;
+            var first = true;
+            while (index < rows.length || noteIndex < notes.length || first) {
+                var ops = [];
+                var y = pageHeight;
+                ops.push(fillRect(0, pageHeight - 8, pageWidth, 8, colors.accent));
+                y = pageHeight - 42;
+                if (first) {
+                    drawRightText(ops, doc.orgName || '', pageWidth - margin, y, 16, true, colors.heading);
+                    y -= 16;
+                    drawRightText(ops, doc.subtitle || '', pageWidth - margin, y, 10, false, colors.muted);
+                    y -= 18;
+                    ops.push(strokeLine(margin, y, pageWidth - margin, y, colors.line));
+                    y -= 32;
+                    drawCenterText(ops, doc.title || '', pageWidth / 2, y, 16, true, colors.heading);
+                    y -= 20;
+                    wrapPdfText(doc.lead || '', contentWidth - 24, 11, false).forEach(function (line) {
+                        drawCenterText(ops, line, pageWidth / 2, y, 11, false, colors.muted);
+                        y -= 15;
+                    });
+                    y -= 10;
+                } else {
+                    drawRightText(ops, doc.orgName || '', pageWidth - margin, y, 12, true, colors.heading);
+                    y -= 16;
+                    drawRightText(ops, doc.continued || '', pageWidth - margin, y, 10, false, colors.muted);
+                    y -= 18;
+                    ops.push(strokeLine(margin, y, pageWidth - margin, y, colors.line));
+                    y -= 24;
+                }
+
+                var boxTop = y;
+                var boxRows = [];
+                var boxHeight = 18;
+                while (index < rows.length) {
+                    var nextHeight = boxHeight + rows[index].height;
+                    if (boxTop - nextHeight < footerTop + 28 && boxRows.length) {
+                        break;
+                    }
+                    boxRows.push(rows[index]);
+                    boxHeight = nextHeight;
+                    index += 1;
+                }
+                if (boxRows.length) {
+                    boxHeight += 10;
+                    var boxBottom = boxTop - boxHeight;
+                    ops.push(fillRoundRect(margin, boxBottom, contentWidth, boxHeight, 12, colors.box));
+                    var rowY = boxTop - 8;
+                    boxRows.forEach(function (row, rowIndex) {
+                        rowY -= row.height;
+                        var textY = rowY + (row.height - (row.highlight ? 16 : 12)) / 2 + 2;
+                        var labelColor = row.highlight || row.emphasis ? colors.heading : colors.muted;
+                        row.labelLines.forEach(function (line, lineIndex) {
+                            drawText(
+                                ops,
+                                line,
+                                margin + 22,
+                                textY - lineIndex * 14 + (row.labelLines.length - 1) * 6,
+                                row.labelSize,
+                                row.highlight || row.emphasis,
+                                labelColor
+                            );
+                        });
+                        drawRightText(
+                            ops,
+                            row.value,
+                            pageWidth - margin - 22,
+                            textY,
+                            row.valueSize,
+                            true,
+                            row.highlight ? colors.highlight : colors.text
+                        );
+                        if (rowIndex < boxRows.length - 1) {
+                            ops.push(strokeLine(margin + 18, rowY, pageWidth - margin - 18, rowY, colors.line));
+                        }
+                    });
+                    y = boxBottom - 18;
+                }
+
+                var lastPage = index >= rows.length;
+                if (lastPage) {
+                    while (noteIndex < notes.length && y > footerTop + 16) {
+                        drawText(ops, notes[noteIndex], margin, y, 10, false, colors.muted);
+                        y -= 14;
+                        noteIndex += 1;
+                    }
+                    lastPage = noteIndex >= notes.length;
+                }
+
+                if (lastPage) {
+                    drawPdfFooter(ops, doc, colors, margin, pageWidth, contentWidth);
+                }
+                pages.push(ops.join('\n'));
+                first = false;
+                if (lastPage) {
+                    break;
+                }
+            }
+            return pages;
+        }
+
+        function drawPdfFooter(ops, doc, colors, margin, pageWidth, contentWidth) {
+            var y = 78;
+            ops.push(strokeLine(margin, y, pageWidth - margin, y, colors.line));
+            y -= 18;
+            wrapPdfText(doc.disclaimer || '', contentWidth - 12, 9, false).forEach(function (line) {
+                drawCenterText(ops, line, pageWidth / 2, y, 9, false, colors.muted);
+                y -= 12;
+            });
+            if (doc.orgName) {
+                y -= 4;
+                drawCenterText(ops, doc.orgName, pageWidth / 2, y, 10, true, colors.heading);
+                y -= 13;
+            }
+            if (doc.orgAddress) {
+                wrapPdfText(doc.orgAddress, contentWidth - 12, 9, false).forEach(function (line) {
+                    drawCenterText(ops, line, pageWidth / 2, y, 9, false, colors.muted);
+                    y -= 12;
+                });
+            }
+        }
+
+        function assemblePdf(pageContents) {
+            var pageCount = pageContents.length || 1;
+            if (!pageContents.length) {
+                pageContents = [''];
+            }
+            var firstPageId = 3;
+            var fontRegularId = firstPageId + pageCount * 2;
+            var fontBoldId = fontRegularId + 1;
+            var kids = [];
+            var objects = [];
+            objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
+            for (var i = 0; i < pageCount; i += 1) {
+                var pageId = firstPageId + i * 2;
+                var contentId = pageId + 1;
+                var content = pageContents[i] || '';
+                kids.push(pageId + ' 0 R');
+                objects[pageId - 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents '
+                    + contentId + ' 0 R /Resources << /Font << /F1 ' + fontRegularId + ' 0 R /F2 ' + fontBoldId + ' 0 R >> >> >>';
+                objects[contentId - 1] = '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream';
+            }
+            objects[1] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pageCount + ' >>';
+            objects[fontRegularId - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+            objects[fontBoldId - 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
             var pdf = '%PDF-1.4\n';
             var offsets = [0];
             objects.forEach(function (object, index) {
@@ -1160,13 +1363,13 @@
             return pdf;
         }
 
-        function wrapPdfText(text, width) {
+        function wrapPdfText(text, maxWidth, size, bold) {
             var words = String(text || '').split(/\s+/);
             var lines = [];
             var current = '';
             words.forEach(function (word) {
                 var next = current ? current + ' ' + word : word;
-                if (next.length > width && current) {
+                if (pdfTextWidth(next, size, bold) > maxWidth && current) {
                     lines.push(current);
                     current = word;
                     return;
@@ -1178,6 +1381,109 @@
             }
             return lines;
         }
+
+        function pdfTextWidth(text, size, bold) {
+            var table = bold ? PDF_HELVETICA_BOLD : PDF_HELVETICA;
+            var encoded = toWinAnsi(text);
+            var width = 0;
+            for (var i = 0; i < encoded.length; i += 1) {
+                var code = encoded.charCodeAt(i);
+                width += (table[code] || 500) * size / 1000;
+            }
+            return width;
+        }
+
+        function hexRgb(hex) {
+            var value = String(hex || '').replace('#', '');
+            if (value.length === 3) {
+                value = value.charAt(0) + value.charAt(0) + value.charAt(1) + value.charAt(1) + value.charAt(2) + value.charAt(2);
+            }
+            if (!/^[0-9a-fA-F]{6}$/.test(value)) {
+                value = '4a5568';
+            }
+            var number = parseInt(value, 16);
+            return [
+                ((number >> 16) & 255) / 255,
+                ((number >> 8) & 255) / 255,
+                (number & 255) / 255
+            ];
+        }
+
+        function rgbOp(color, stroke) {
+            return color[0].toFixed(3) + ' ' + color[1].toFixed(3) + ' ' + color[2].toFixed(3) + (stroke ? ' RG' : ' rg');
+        }
+
+        function fillRect(x, y, w, h, color) {
+            return rgbOp(color) + '\n' + x.toFixed(2) + ' ' + y.toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f';
+        }
+
+        function fillRoundRect(x, y, w, h, r, color) {
+            return rgbOp(color) + '\n' + roundRectPath(x, y, w, h, r) + '\nf';
+        }
+
+        function roundRectPath(x, y, w, h, r) {
+            var radius = Math.min(r, w / 2, h / 2);
+            var c = radius * 0.5522847498;
+            return [
+                (x + radius).toFixed(2) + ' ' + y.toFixed(2) + ' m',
+                (x + w - radius).toFixed(2) + ' ' + y.toFixed(2) + ' l',
+                (x + w - radius + c).toFixed(2) + ' ' + y.toFixed(2) + ' ' + (x + w).toFixed(2) + ' ' + (y + radius - c).toFixed(2) + ' ' + (x + w).toFixed(2) + ' ' + (y + radius).toFixed(2) + ' c',
+                (x + w).toFixed(2) + ' ' + (y + h - radius).toFixed(2) + ' l',
+                (x + w).toFixed(2) + ' ' + (y + h - radius + c).toFixed(2) + ' ' + (x + w - radius + c).toFixed(2) + ' ' + (y + h).toFixed(2) + ' ' + (x + w - radius).toFixed(2) + ' ' + (y + h).toFixed(2) + ' c',
+                (x + radius).toFixed(2) + ' ' + (y + h).toFixed(2) + ' l',
+                (x + radius - c).toFixed(2) + ' ' + (y + h).toFixed(2) + ' ' + x.toFixed(2) + ' ' + (y + h - radius + c).toFixed(2) + ' ' + x.toFixed(2) + ' ' + (y + h - radius).toFixed(2) + ' c',
+                x.toFixed(2) + ' ' + (y + radius).toFixed(2) + ' l',
+                x.toFixed(2) + ' ' + (y + radius - c).toFixed(2) + ' ' + (x + radius - c).toFixed(2) + ' ' + y.toFixed(2) + ' ' + (x + radius).toFixed(2) + ' ' + y.toFixed(2) + ' c',
+                'h'
+            ].join('\n');
+        }
+
+        function strokeLine(x1, y1, x2, y2, color) {
+            return rgbOp(color, true) + '\n0.8 w\n' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' l S';
+        }
+
+        function drawText(ops, text, x, y, size, bold, color) {
+            ops.push('BT');
+            ops.push(rgbOp(color));
+            ops.push('/' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf');
+            ops.push(x.toFixed(2) + ' ' + y.toFixed(2) + ' Td');
+            ops.push('(' + pdfEscape(text) + ') Tj');
+            ops.push('ET');
+        }
+
+        function drawRightText(ops, text, right, y, size, bold, color) {
+            drawText(ops, text, right - pdfTextWidth(text, size, bold), y, size, bold, color);
+        }
+
+        function drawCenterText(ops, text, center, y, size, bold, color) {
+            drawText(ops, text, center - pdfTextWidth(text, size, bold) / 2, y, size, bold, color);
+        }
+
+        var PDF_HELVETICA = {
+            32: 278, 33: 278, 34: 355, 35: 556, 36: 556, 37: 889, 38: 667, 39: 191, 40: 333, 41: 333,
+            42: 389, 43: 584, 44: 278, 45: 333, 46: 278, 47: 278, 48: 556, 49: 556, 50: 556, 51: 556,
+            52: 556, 53: 556, 54: 556, 55: 556, 56: 556, 57: 556, 58: 278, 59: 278, 60: 584, 61: 584,
+            62: 584, 63: 556, 64: 1015, 65: 667, 66: 667, 67: 722, 68: 722, 69: 667, 70: 611, 71: 778,
+            72: 722, 73: 278, 74: 500, 75: 667, 76: 556, 77: 833, 78: 722, 79: 778, 80: 667, 81: 778,
+            82: 722, 83: 667, 84: 611, 85: 722, 86: 667, 87: 944, 88: 667, 89: 667, 90: 611, 91: 278,
+            92: 278, 93: 278, 94: 469, 95: 556, 96: 333, 97: 556, 98: 556, 99: 500, 100: 556, 101: 556,
+            102: 278, 103: 556, 104: 556, 105: 222, 106: 222, 107: 500, 108: 222, 109: 833, 110: 556,
+            111: 556, 112: 556, 113: 556, 114: 333, 115: 500, 116: 278, 117: 556, 118: 500, 119: 722,
+            120: 500, 121: 500, 122: 500, 123: 334, 124: 260, 125: 334, 126: 584, 163: 556
+        };
+
+        var PDF_HELVETICA_BOLD = {
+            32: 278, 33: 333, 34: 474, 35: 556, 36: 556, 37: 889, 38: 722, 39: 238, 40: 333, 41: 333,
+            42: 389, 43: 584, 44: 278, 45: 333, 46: 278, 47: 278, 48: 556, 49: 556, 50: 556, 51: 556,
+            52: 556, 53: 556, 54: 556, 55: 556, 56: 556, 57: 556, 58: 333, 59: 333, 60: 584, 61: 584,
+            62: 584, 63: 611, 64: 975, 65: 722, 66: 722, 67: 722, 68: 722, 69: 667, 70: 611, 71: 778,
+            72: 722, 73: 278, 74: 556, 75: 722, 76: 611, 77: 833, 78: 722, 79: 778, 80: 667, 81: 778,
+            82: 722, 83: 667, 84: 611, 85: 722, 86: 667, 87: 944, 88: 667, 89: 667, 90: 611, 91: 333,
+            92: 278, 93: 333, 94: 584, 95: 556, 96: 333, 97: 556, 98: 611, 99: 556, 100: 611, 101: 556,
+            102: 333, 103: 611, 104: 611, 105: 278, 106: 278, 107: 556, 108: 278, 109: 889, 110: 611,
+            111: 611, 112: 611, 113: 611, 114: 389, 115: 556, 116: 333, 117: 611, 118: 556, 119: 778,
+            120: 556, 121: 556, 122: 500, 123: 389, 124: 280, 125: 389, 126: 584, 163: 556
+        };
 
         function pdfEscape(text) {
             return toWinAnsi(text).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');

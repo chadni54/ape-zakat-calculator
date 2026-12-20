@@ -61,6 +61,16 @@ class Config
 
         $style = Settings::donationStyle();
         $font = $style['font'];
+        $donateGeneral = get_option('ape_donate_settings_general', []);
+        if (!is_array($donateGeneral)) {
+            $donateGeneral = [];
+        }
+        $orgName = class_exists(\ApeDonate\Helpers\DonationViewHelper::class)
+            ? \ApeDonate\Helpers\DonationViewHelper::organizationName($donateGeneral)
+            : (string) get_bloginfo('name');
+        $orgAddress = class_exists(\ApeDonate\Helpers\DonationViewHelper::class)
+            ? \ApeDonate\Helpers\DonationViewHelper::organizationAddress($donateGeneral)
+            : '';
 
         return [
             'restUrl' => esc_url_raw(rest_url('ape-zakat/v1/')),
@@ -74,6 +84,10 @@ class Config
             'title' => (string) Settings::defaults()['general']['title'],
             'description' => (string) Settings::defaults()['general']['description'],
             'fontFamily' => $font,
+            'orgName' => $orgName,
+            'orgAddress' => $orgAddress,
+            'accent' => $style['button'],
+            'dateLabel' => (string) wp_date((string) get_option('date_format')),
             'currency' => [
                 'code' => $currency,
                 'symbol' => (string) $general['currency_symbol'],
@@ -122,6 +136,10 @@ class Config
                 'save' => __('Save your calculation', 'ape-zakat-calculator'),
                 'skip' => __('Continue without saving', 'ape-zakat-calculator'),
                 'downloadPdf' => __('Download PDF', 'ape-zakat-calculator'),
+                'pdfSubtitle' => __('Zakat Calculation Summary', 'ape-zakat-calculator'),
+                'pdfTitle' => __('Your zakat calculation', 'ape-zakat-calculator'),
+                'date' => __('Date', 'ape-zakat-calculator'),
+                'pdfContinued' => __('Zakat calculation continued', 'ape-zakat-calculator'),
                 'kept' => __('Nothing was saved.', 'ape-zakat-calculator'),
                 'email' => __('Email address', 'ape-zakat-calculator'),
                 'emailPlaceholder' => __('Enter your email address', 'ape-zakat-calculator'),

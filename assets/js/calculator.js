@@ -141,7 +141,7 @@
                 return config.strings.doneTitle;
             }
             if (current.type === 'own') {
-                return config.title || config.strings.own;
+                return config.strings.own;
             }
             if (current.type === 'owe' || current.type === 'debts') {
                 return config.strings.owe;
@@ -158,7 +158,7 @@
                 return config.strings.doneText;
             }
             if (current.type === 'own') {
-                return config.description || '';
+                return config.strings.ownHelp;
             }
             if (current.type === 'owe') {
                 return config.strings.oweHelp;
@@ -188,11 +188,16 @@
                 bar = '<div class="ape-zakat__bar" role="progressbar" aria-valuemin="1" aria-valuemax="'
                     + sequence.length + '" aria-valuenow="' + (state.step + 1) + '"><span style="width:' + width + '%"></span></div>';
             }
-            var progress = '<div class="ape-zakat__progress"><div class="ape-zakat__heading">' + backIcon()
-                + '<div class="ape-zakat__heading-text">'
-                + (title ? '<h2 class="ape-zakat__step-title">' + esc(title) + '</h2>' : '')
-                + (description ? '<p class="ape-zakat__step-desc">' + esc(description) + '</p>' : '')
-                + '</div></div>' + count + bar + '</div>';
+            var heading = '';
+            var back = backIcon();
+            if (back || title || description) {
+                heading = '<div class="ape-zakat__heading">'
+                    + '<div class="ape-zakat__heading-text">'
+                    + (title ? '<h2 class="ape-zakat__step-title">' + esc(title) + '</h2>' : '')
+                    + (description ? '<p class="ape-zakat__step-desc">' + esc(description) + '</p>' : '')
+                    + '</div>' + back + '</div>';
+            }
+            var progress = '<div class="ape-zakat__progress">' + heading + count + bar + '</div>';
 
             return '<div class="ape-zakat__card">' + progress
                 + '<div class="ape-zakat__body">' + body(current) + '</div>'
@@ -207,9 +212,7 @@
                 return '';
             }
             if (current.type === 'own') {
-                return '<h3>' + esc(config.strings.own) + '</h3>'
-                    + '<p class="ape-zakat__help">' + esc(config.strings.ownHelp) + '</p>'
-                    + choices(config.assets, state.selectedAssets, 'own');
+                return choices(config.assets, state.selectedAssets, 'own');
             }
             if (current.type === 'owe') {
                 return choices(config.debts, state.selectedDebts, 'owe');

@@ -46,13 +46,15 @@
 
 .ape-zakat__heading {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 12px;
     margin: 0 0 14px;
 }
 
 .ape-zakat__heading-text {
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .ape-zakat__count {
@@ -78,11 +80,20 @@
     width: 36px;
     height: 36px;
     min-height: 36px;
+    margin-top: 2px;
     padding: 0;
-    border-radius: 50%;
+    border: 1px solid var(--apezk-border, #D9DEE7);
+    border-radius: var(--apezk-radius, 8px);
+    background: #fff;
+    color: var(--apezk-heading, #16324F);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+.ape-zakat__back.ape-zakat__back-icon:hover {
+    border-color: var(--apezk-primary, #F16043);
+    color: var(--apezk-primary, #F16043);
 }
 
 .ape-zakat__back-icon svg {
@@ -96,7 +107,7 @@
 
 .ape-zakat__bar {
     height: 8px;
-    background: var(--apezk-border, #D9DEE7);
+    background: color-mix(in srgb, var(--apezk-progress, #F16043) 20%, #fff);
     border-radius: 99px;
     overflow: hidden;
 }
